@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>زی‌بس | ردیابی اتوبوس دانشگاه</title>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet (CDN) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Vazirmatn font (CDN) -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: 'Vazirmatn', system-ui, sans-serif;
+      background: #eef1f5;
+      overflow: hidden;
+    }
+    #map {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      direction: ltr;
+    }
+    .leaflet-container {
+      font-family: 'Vazirmatn', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .leaflet-marker-icon:focus { outline: none; }
+    .leaflet-tooltip {
+      direction: rtl;
+      font-family: 'Vazirmatn', system-ui, sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      color: #1e293b;
+      border: none;
+      border-radius: 10px;
+      padding: 4px 10px;
+      box-shadow: 0 4px 14px rgba(30, 41, 59, 0.18);
+    }
+    .header-wrap {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 1000;
+      padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px 0;
+      pointer-events: none;
+    }
+    .header-card {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.92);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      box-shadow: 0 6px 24px rgba(30, 41, 59, 0.12);
+    }
+
+    /* Custom markers */
+    .stop-dot {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 4px solid #64748b;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      box-sizing: border-box;
+    }
+    .uni-pin {
+      width: 44px; height: 44px;
+      border-radius: 16px;
+      background: #1e293b;
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      border: 3px solid #fff;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+      box-sizing: border-box;
+    }
+    .bus-pin {
+      display: flex; align-items: center; gap: 4px;
+      height: 34px;
+      padding: 0 10px 0 8px;
+      border-radius: 17px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      border: 3px solid #fff;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.35);
+      box-sizing: border-box;
+      white-space: nowrap;
+      direction: rtl;
+      width: max-content;
+    }
+    .bus-pin.off { opacity: 0.55; filter: grayscale(0.6); }
+    .bus-pin { transition: transform .15s ease; }
+    .bus-pin.sel { transform: scale(1.15); box-shadow: 0 0 0 5px rgba(255,255,255,0.7), 0 8px 20px rgba(15, 23, 42, 0.4); }
+
+    /* Bottom sheet */
+    .sheet {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 1100;
+      padding: 0 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+      transform: translateY(125%);
+      transition: transform .3s cubic-bezier(.2, .8, .2, 1);
+      pointer-events: none;
+    }
+    .sheet.open { transform: none; pointer-events: auto; }
+    .sheet-card {
+      max-width: 28rem;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 28px;
+      padding: 10px 20px 20px;
+      box-shadow: 0 -4px 40px rgba(15, 23, 42, 0.22);
+    }
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      border-radius: 16px;
+      padding: 10px 4px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      color: #64748b;
+      transition: background .2s ease, color .2s ease;
+    }
+    .mode-btn.on {
+      background: #2563eb;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+    .occ-bar { height: 8px; flex: 1; border-radius: 4px; background: #e2e8f0; }
+    @media (prefers-reduced-motion: reduce) {
+      .sheet, .bus-pin, .mode-btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header-wrap">
+    <header class="header-card flex items-center gap-3 px-4 py-3">
+      <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-xl text-white">
+        🚌
+      </div>
+      <div class="min-w-0 flex-1">
+        <h1 class="text-lg font-bold leading-tight text-slate-800">زی‌بس</h1>
+        <p id="uniName" class="truncate text-sm text-slate-500">اتوبوس‌های دانشگاه</p>
+      </div>
+      <a href="editor.html" class="rounded-xl bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600">ویرایشگر</a>
+    </header>
+    <div class="header-card mt-2 grid grid-cols-2 gap-1 p-1" role="group" aria-label="جهت حرکت">
+      <button id="modeTo" class="mode-btn" aria-pressed="true">رفتن به دانشگاه</button>
+      <button id="modeFrom" class="mode-btn" aria-pressed="false">برگشت از دانشگاه</button>
+    </div>
+    <div id="notice" class="pointer-events-auto mt-2 hidden rounded-2xl bg-amber-50/95 px-4 py-3 text-sm leading-7 text-amber-800 shadow"></div>
+  </div>
+
+  <!-- Full-screen map -->
+  <div id="map"></div>
+
+  <!-- Bus bottom sheet -->
+  <div id="sheet" class="sheet" aria-live="polite">
+    <div class="sheet-card">
+      <div class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-slate-200"></div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- Data -->
+  <script src="data.js"></script>
+
+  <script>
+    // ---------- Read data safely ----------
+    const dataOk = (typeof university !== 'undefined' && typeof stops !== 'undefined' &&
+                    typeof routes !== 'undefined' && typeof buses !== 'undefined');
+    const uni = (typeof university !== 'undefined')
+      ? university
+      : { name: "دانشگاه آزاد کرمان", lat: 30.28, lng: 57.05 };
+    const D = {
+      stops:  (typeof stops  !== 'undefined') ? stops  : [],
+      routes: (typeof routes !== 'undefined') ? routes : [],
+      buses:  (typeof buses  !== 'undefined') ? buses  : []
+    };
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function showNotice(msg) {
+      const n = document.getElementById('notice');
+      n.innerHTML = msg;
+      n.classList.remove('hidden');
+    }
+
+    document.getElementById('uniName').textContent = uni.name;
+
+    // ---------- Map ----------
+    const map = L.map('map', {
+      zoomControl: false,
+      attributionControl: false
+    }).setView([uni.lat, uni.lng], 14);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+    L.control.attribution({ position: 'bottomleft', prefix: false })
+      .addAttribution('© OpenStreetMap contributors')
+      .addTo(map);
+
+    const bounds = L.latLngBounds([[uni.lat, uni.lng]]);
+
+    // ---------- Routes (drawn first, so markers sit on top) ----------
+    D.routes.forEach((r) => {
+      if (!r.path || r.path.length < 2) return;
+      // white casing under the colored line
+      L.polyline(r.path, { color: '#ffffff', weight: 10, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+      L.polyline(r.path, { color: r.color, weight: 6, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+      r.path.forEach((p) => bounds.extend(p));
+    });
+
+    // ---------- Stops ----------
+    function stopColor(stopId) {
+      const r = D.routes.find((x) => x.stops && x.stops.includes(stopId));
+      return r ? r.color : '#64748b';
+    }
+
+    D.stops.forEach((s) => {
+      const icon = L.divIcon({
+        className: '',
+        html: '<div class="stop-dot" style="border-color:' + esc(stopColor(s.id)) + '"></div>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+      L.marker([s.lat, s.lng], { icon: icon })
+        .bindTooltip(esc(s.name), { direction: 'top', offset: [0, -8] })
+        .addTo(map);
+      bounds.extend([s.lat, s.lng]);
+    });
+
+    // ---------- University ----------
+    L.marker([uni.lat, uni.lng], {
+      icon: L.divIcon({
+        className: '',
+        html: '<div class="uni-pin">🎓</div>',
+        iconSize: [44, 44],
+        iconAnchor: [22, 22]
+      }),
+      zIndexOffset: 500
+    }).bindTooltip(esc(uni.name), { direction: 'top', offset: [0, -22] }).addTo(map);
+
+    // ---------- Buses (moving demo) ----------
+    function toFa(n) { return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]); }
+
+    // Demo movement: buses drive back and forth along their route line.
+    // DEMO_SCALE speeds the demo up so movement is visible; ETA uses the same speed.
+    const BASE_SPEED = 8;    // meters per second (about 29 km/h)
+    const DEMO_SCALE = 2;
+
+    function routePoints(route) {
+      if (route.path && route.path.length) return route.path;
+      return (route.stops || [])
+        .map((id) => D.stops.find((s) => s.id === id))
+        .filter(Boolean)
+        .map((s) => [s.lat, s.lng]);
+    }
+
+    function distM(a, b) {
+      const R = 6371000, rad = Math.PI / 180;
+      const dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
+      const x = Math.sin(dLat / 2) ** 2 +
+                Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(x));
+    }
+
+    function nearestIdx(pts, p) {
+      let best = 0, bd = Infinity;
+      pts.forEach((q, i) => { const d = distM(p, q); if (d < bd) { bd = d; best = i; } });
+      return best;
+    }
+
+    // A track = route line with cumulative distances (meters) and stops placed along it
+    const tracks = {};
+    function getTrack(route) {
+      if (tracks[route.id]) return tracks[route.id];
+      const pts = routePoints(route);
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + distM(pts[i - 1], pts[i]));
+      const uniPt = [uni.lat, uni.lng];
+      const t = {
+        pts: pts, cum: cum, L: cum.length ? cum[cum.length - 1] : 0, stops: [],
+        // true when the end of the line (not the start) is the one closest to the university
+        uniAtEnd: pts.length > 1 && distM(pts[pts.length - 1], uniPt) < distM(pts[0], uniPt)
+      };
+      t.stops = (route.stops || [])
+        .map((id) => D.stops.find((s) => s.id === id))
+        .filter(Boolean)
+        .map((s) => ({ stop: s, d: pts.length ? cum[nearestIdx(pts, [s.lat, s.lng])] : 0 }))
+        .sort((x, y) => x.d - y.d);
+      tracks[route.id] = t;
+      return t;
+    }
+
+    function pointAt(t, s) {
+      if (t.pts.length === 1 || t.L === 0) return t.pts[0];
+      s = Math.max(0, Math.min(t.L, s));
+      let i = 0;
+      while (i < t.cum.length - 2 && t.cum[i + 1] < s) i++;
+      const seg = t.cum[i + 1] - t.cum[i];
+      const f = seg > 0 ? (s - t.cum[i]) / seg : 0;
+      const a = t.pts[i], b = t.pts[i + 1];
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    }
+
+    // spread buses of the same route along its line so they don't overlap
+    const byRoute = {};
+    D.buses.forEach((b) => { (byRoute[b.routeId] = byRoute[b.routeId] || []).push(b); });
+
+    // Direction mode: 'to' = heading to the university, 'from' = heading away from it
+    let mode = 'to';
+    try { if (localStorage.getItem('zbus_mode') === 'from') mode = 'from'; } catch (err) {}
+    function dirFor(track) {
+      const toDir = track.uniAtEnd ? 1 : -1;
+      return mode === 'to' ? toDir : -toDir;
+    }
+
+    const busMarkers = [];
+    Object.keys(byRoute).forEach((rid) => {
+      const route = D.routes.find((r) => r.id === Number(rid));
+      if (!route) return;
+      const track = getTrack(route);
+      if (!track.pts.length) return;
+      const list = byRoute[rid];
+
+      list.forEach((b, i) => {
+        const s0 = ((i + 1) / (list.length + 1)) * track.L;
+        const off = b.status === 'inactive' ? ' off' : '';
+        const icon = L.divIcon({
+          className: '',
+          html: '<div class="bus-pin' + off + '" style="background:' + esc(route.color) + '">🚌<span>' + esc(toFa(b.number)) + '</span></div>',
+          iconSize: [64, 34],
+          iconAnchor: [32, 17]
+        });
+        const mk = L.marker(pointAt(track, s0), { icon: icon, zIndexOffset: 1000 }).addTo(map);
+        const speed = BASE_SPEED * DEMO_SCALE * (b.status === 'delayed' ? 0.6 : 1) * (0.9 + 0.05 * (Number(b.id) % 5));
+        const entry = {
+          bus: b, route: route, track: track, marker: mk,
+          s: s0, dir: dirFor(track), speed: speed,
+          moving: track.L > 0 && b.status !== 'inactive'
+        };
+        mk.on('click', () => selectBus(entry));
+        busMarkers.push(entry);
+      });
+    });
+
+    // ---------- Bottom sheet ----------
+    const OCC = {
+      available: { label: 'خالی',       bars: 1, color: '#10b981' },
+      nearly:    { label: 'تقریباً پر', bars: 2, color: '#f59e0b' },
+      full:      { label: 'پر',         bars: 3, color: '#ef4444' }
+    };
+    const STATUS = {
+      active:   { label: 'فعال',      dot: '#10b981', bg: '#ecfdf5', fg: '#047857' },
+      delayed:  { label: 'با تأخیر',  dot: '#f59e0b', bg: '#fffbeb', fg: '#b45309' },
+      inactive: { label: 'غیرفعال',   dot: '#94a3b8', bg: '#f1f5f9', fg: '#475569' }
+    };
+    let selected = null;
+
+    // Next stop in the bus's direction of travel, and time to reach it.
+    // At the end of the line a bus starts a new trip from the other end.
+    function nextStopInfo(e) {
+      const st = e.track.stops;
+      if (!st.length) return null;
+      const L = e.track.L;
+      let target, meters;
+      if (e.dir > 0) {
+        target = st.find((x) => x.d > e.s + 1);
+        if (target) { meters = target.d - e.s; }
+        else { target = st[0]; meters = (L - e.s) + target.d; }
+      } else {
+        target = st.slice().reverse().find((x) => x.d < e.s - 1);
+        if (target) { meters = e.s - target.d; }
+        else { target = st[st.length - 1]; meters = e.s + (L - target.d); }
+      }
+      return { name: target.stop.name, seconds: meters / e.speed };
+    }
+
+    function fmtEta(sec) {
+      if (sec < 60) return 'کمتر از ۱ دقیقه';
+      return toFa(Math.ceil(sec / 60)) + ' دقیقه';
+    }
+
+    // Destination: the university when heading to it, otherwise the far end of the line
+    function destFor(e) {
+      if (mode === 'to') return e.bus.destination;
+      const st = e.track.stops;
+      if (!st.length) return 'پایانه مسیر';
+      return (e.track.uniAtEnd ? st[0] : st[st.length - 1]).stop.name;
+    }
+
+    function updateLive(e) {
+      const info = (e.bus.status === 'inactive') ? null : nextStopInfo(e);
+      document.getElementById('liveDest').textContent = destFor(e);
+      document.getElementById('liveNext').textContent = info ? info.name : '—';
+      document.getElementById('liveEta').textContent = info ? fmtEta(info.seconds) : '—';
+    }
+
+    function setSel(e, on) {
+      const el = e.marker.getElement();
+      const pin = el && el.querySelector('.bus-pin');
+      if (pin) pin.classList.toggle('sel', on);
+      e.marker.setZIndexOffset(on ? 2000 : 1000);
+    }
+
+    function fillSheet(e) {
+      const b = e.bus, r = e.route;
+      const occ = OCC[b.occupancy] || OCC.available;
+      const st = STATUS[b.status] || STATUS.active;
+
+      const bars = [1, 2, 3].map((n) =>
+        '<span class="occ-bar" style="' + (n <= occ.bars ? 'background:' + occ.color : '') + '"></span>').join('');
+
+      document.getElementById('sheetBody').innerHTML =
+        '<div class="flex items-center justify-between">' +
+          '<span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">داده آزمایشی</span>' +
+          '<button id="sheetClose" aria-label="بستن" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+        '</div>' +
+
+        '<div class="mt-2 flex items-center gap-3">' +
+          '<div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white" style="background:' + esc(r.color) + '">' + esc(toFa(b.number)) + '</div>' +
+          '<div class="min-w-0 flex-1">' +
+            '<div class="truncate text-xl font-bold text-slate-800">اتوبوس ' + esc(toFa(b.number)) + '</div>' +
+            '<div class="truncate text-sm text-slate-500">' + esc(r.name) + '</div>' +
+          '</div>' +
+          '<span class="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium" style="background:' + st.bg + ';color:' + st.fg + '">' +
+            '<span class="h-2 w-2 rounded-full" style="background:' + st.dot + '"></span>' + st.label +
+          '</span>' +
+        '</div>' +
+
+        '<div class="mt-4 rounded-2xl bg-slate-50 px-4 py-3">' +
+          '<div class="text-sm text-slate-500">مقصد</div>' +
+          '<div id="liveDest" class="text-lg font-bold text-slate-800">—</div>' +
+        '</div>' +
+
+        '<div class="mt-3 grid grid-cols-2 gap-3">' +
+          '<div class="rounded-2xl bg-slate-50 px-4 py-3">' +
+            '<div class="text-sm text-slate-500">ایستگاه بعدی</div>' +
+            '<div id="liveNext" class="truncate text-lg font-bold text-slate-800">—</div>' +
+          '</div>' +
+          '<div class="rounded-2xl bg-slate-50 px-4 py-3">' +
+            '<div class="text-sm text-slate-500">زمان رسیدن</div>' +
+            '<div id="liveEta" class="text-lg font-bold text-slate-800">—</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="mt-3 rounded-2xl bg-slate-50 px-4 py-3">' +
+          '<div class="flex items-center justify-between">' +
+            '<span class="text-sm text-slate-500">ظرفیت</span>' +
+            '<span class="text-base font-bold" style="color:' + occ.color + '">' + occ.label + '</span>' +
+          '</div>' +
+          '<div class="mt-2 flex gap-1.5" dir="rtl">' + bars + '</div>' +
+        '</div>';
+
+      document.getElementById('sheetClose').addEventListener('click', closeSheet);
+      updateLive(e);
+    }
+
+    function centerOnBus(e, force) {
+      const sheet = document.getElementById('sheet');
+      const size = map.getSize();
+      const p = map.latLngToContainerPoint(e.marker.getLatLng());
+      const topEdge = 160, bottomEdge = size.y - sheet.offsetHeight - 20;
+      const inView = p.y > topEdge && p.y < bottomEdge && p.x > 30 && p.x < size.x - 30;
+      if (!force && inView) return;
+      map.panBy([p.x - size.x / 2, p.y - (topEdge + bottomEdge) / 2], { animate: true });
+    }
+
+    function selectBus(e) {
+      if (selected && selected !== e) setSel(selected, false);
+      selected = e;
+      setSel(e, true);
+      fillSheet(e);
+      document.getElementById('sheet').classList.add('open');
+      requestAnimationFrame(() => centerOnBus(e, true));
+    }
+
+    function closeSheet() {
+      document.getElementById('sheet').classList.remove('open');
+      if (selected) { setSel(selected, false); selected = null; }
+    }
+
+    map.on('click', closeSheet);
+
+    // ---------- Animation loop ----------
+    let lastT = performance.now(), lastLive = 0;
+    function frame(now) {
+      const dt = Math.min(0.1, (now - lastT) / 1000);
+      lastT = now;
+
+      busMarkers.forEach((e) => {
+        if (!e.moving) return;
+        e.s += e.dir * e.speed * dt;
+        const L = e.track.L;
+        if (e.s >= L) e.s -= L;          // new trip from the start of the line
+        else if (e.s <= 0) e.s += L;     // new trip from the end of the line
+        e.marker.setLatLng(pointAt(e.track, e.s));
+      });
+
+      if (selected && now - lastLive > 1000) {
+        lastLive = now;
+        updateLive(selected);
+        centerOnBus(selected, false);
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    // ---------- To / from university toggle ----------
+    function paintMode() {
+      const to = document.getElementById('modeTo');
+      const from = document.getElementById('modeFrom');
+      to.classList.toggle('on', mode === 'to');
+      from.classList.toggle('on', mode === 'from');
+      to.setAttribute('aria-pressed', mode === 'to');
+      from.setAttribute('aria-pressed', mode === 'from');
+    }
+
+    function setMode(m) {
+      if (m === mode) return;
+      mode = m;
+      try { localStorage.setItem('zbus_mode', m); } catch (err) {}
+      busMarkers.forEach((e) => { e.dir = dirFor(e.track); });
+      paintMode();
+      if (selected) updateLive(selected);
+    }
+
+    document.getElementById('modeTo').addEventListener('click', () => setMode('to'));
+    document.getElementById('modeFrom').addEventListener('click', () => setMode('from'));
+    paintMode();
+
+    // ---------- Fit view / notices ----------
+    if (bounds.isValid() && (D.stops.length || D.routes.length)) {
+      map.fitBounds(bounds, { paddingTopLeft: [30, 160], paddingBottomRight: [30, 40], maxZoom: 16 });
+    }
+
+    if (!dataOk) {
+      showNotice('فایل data.js پیدا نشد. فایل را کنار index.html بگذارید و صفحه را دوباره باز کنید.');
+    } else if (!D.stops.length && !D.routes.length && !D.buses.length) {
+      showNotice('هنوز داده‌ای ثبت نشده. از «ویرایشگر» ایستگاه، مسیر و اتوبوس اضافه کنید و data.js را دانلود کنید.');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ویرایشگر زی‌بس</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+
+  <style>
+    html, body {
+      margin: 0;
+      font-family: 'Vazirmatn', system-ui, sans-serif;
+      background: #f1f4f8;
+      color: #1e293b;
+    }
+    input, button, select, textarea { font-family: inherit; }
+    .field {
+      width: 100%;
+      border-radius: 1rem;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      padding: 0.75rem 1rem;
+      font-size: 1.125rem;
+      outline: none;
+    }
+    .field:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px #bfdbfe; }
+    .sheet-enter { animation: up .22s ease-out; }
+    @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .sheet-enter { animation: none; } }
+  </style>
+</head>
+<body style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 130px)">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur"
+          style="padding-top: env(safe-area-inset-top, 0px)">
+    <div class="flex items-center gap-3 px-4 py-3">
+      <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-xl text-white">🛠</div>
+      <div class="flex-1">
+        <h1 class="text-lg font-bold leading-tight">ویرایشگر زی‌بس</h1>
+        <p class="text-sm text-slate-500">مدیریت ایستگاه‌ها، مسیرها و اتوبوس‌ها</p>
+      </div>
+      <a href="index.html" class="rounded-xl bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700">نقشه</a>
+    </div>
+
+    <!-- Tabs -->
+    <div class="grid grid-cols-3 gap-2 px-4 pb-3">
+      <button data-tab="stops" class="rounded-xl py-2 text-base font-bold"></button>
+      <button data-tab="routes" class="rounded-xl py-2 text-base font-bold"></button>
+      <button data-tab="buses" class="rounded-xl py-2 text-base font-bold"></button>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-xl px-4 pt-5">
+    <div class="mb-3 flex items-center justify-between">
+      <h2 id="secTitle" class="text-xl font-bold"></h2>
+      <button id="addBtn" class="rounded-2xl bg-blue-600 px-4 py-3 text-base font-bold text-white shadow-sm active:bg-blue-700"></button>
+    </div>
+
+    <div id="list" class="space-y-3"></div>
+    <div id="emptyState" class="hidden rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center leading-8 text-slate-500"></div>
+
+    <p class="mt-8 text-sm leading-7 text-slate-500">
+      تغییرات به‌صورت پیش‌نویس در همین مرورگر نگه‌داری می‌شود. وقتی کارتان تمام شد،
+      «دانلود data.js» را بزنید و فایل قدیمی را با فایل جدید عوض کنید.
+    </p>
+    <button id="resetBtn" class="mt-2 text-sm font-medium text-red-600 underline">بازگشت به داده‌های data.js</button>
+  </main>
+
+  <!-- Download bar -->
+  <div class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 pt-3 backdrop-blur"
+       style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px)">
+    <div class="mx-auto grid max-w-xl grid-cols-3 gap-2">
+      <button id="dlBtn" class="col-span-2 rounded-2xl bg-emerald-600 py-3 text-lg font-bold text-white active:bg-emerald-700">⬇ دانلود data.js</button>
+      <button id="copyBtn" class="rounded-2xl bg-slate-100 py-3 text-base font-bold text-slate-700 active:bg-slate-200">کپی متن</button>
+    </div>
+  </div>
+
+  <!-- Overlay sheet (forms + confirms) -->
+  <div id="overlay" class="fixed inset-0 z-40 items-end bg-slate-900/50" style="display:none">
+    <div id="sheet" class="sheet-enter max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5"
+         style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px)"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 opacity-0 transition-opacity"
+       style="bottom: calc(env(safe-area-inset-bottom, 0px) + 90px)">
+    <div id="toastText" class="rounded-2xl bg-slate-800 px-4 py-3 text-base text-white shadow-lg"></div>
+  </div>
+
+  <!-- Data -->
+  <script src="data.js"></script>
+
+  <script>
+    // ---------- Safe loading of data.js ----------
+    const dataLoaded = (typeof stops !== 'undefined' && typeof routes !== 'undefined' && typeof buses !== 'undefined');
+    const baseData = dataLoaded
+      ? { stops: stops, routes: routes, buses: buses }
+      : { stops: [], routes: [], buses: [] };
+    const uni = (typeof university !== 'undefined')
+      ? university
+      : { name: "دانشگاه آزاد کرمان", lat: 30.28, lng: 57.05 };
+
+    // Show JavaScript errors on screen (useful on a phone)
+    window.addEventListener('error', (ev) => {
+      const b = document.createElement('div');
+      b.className = 'fixed bottom-0 inset-x-0 z-50 bg-red-600 p-3 text-sm text-white';
+      b.dir = 'ltr';
+      b.textContent = 'Error: ' + ev.message;
+      document.body.appendChild(b);
+    });
+
+    if (!dataLoaded) {
+      const w = document.createElement('div');
+      w.className = 'mx-4 mt-4 rounded-2xl bg-amber-50 p-3 text-sm leading-7 text-amber-800';
+      w.textContent = 'فایل data.js پیدا نشد و با لیست خالی شروع شد. اگر data.js کنار این فایل است، صفحه را از یک مرورگر دیگر یا از مسیر اصلی فایل باز کنید.';
+      document.querySelector('header').after(w);
+    }
+
+    // ---------- State ----------
+    const DRAFT_KEY = 'zbus_draft_all';
+    const OLD_STOPS_KEY = 'zbus_draft_stops';
+    const clone = (o) => JSON.parse(JSON.stringify(o));
+
+    let data = clone(baseData);
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        const p = JSON.parse(saved);
+        data = { stops: p.stops || [], routes: p.routes || [], buses: p.buses || [] };
+      } else {
+        const oldStops = localStorage.getItem(OLD_STOPS_KEY);
+        if (oldStops) data.stops = JSON.parse(oldStops);
+      }
+    } catch (e) { data = clone(baseData); }
+
+    let tab = 'stops';
+    let editingId = null;        // null = adding
+    let pendingDelete = null;    // { kind, id }
+    let formRouteStops = [];     // ordered stop ids while editing a route
+    let formColor = '#3b82f6';
+
+    const OCC = { available: 'خالی', nearly: 'تقریباً پر', full: 'پر' };
+    const OCC_STYLE = {
+      available: 'bg-emerald-50 text-emerald-700',
+      nearly: 'bg-amber-50 text-amber-700',
+      full: 'bg-red-50 text-red-700'
+    };
+    const STATUS = { active: 'فعال', delayed: 'با تأخیر', inactive: 'غیرفعال' };
+    const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+
+    const $ = (id) => document.getElementById(id);
+
+    function saveDraft() {
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+    function toFa(n) { return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]); }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function nextId(arr) { return arr.reduce((m, x) => Math.max(m, x.id), 0) + 1; }
+    function stopName(id) {
+      const s = data.stops.find((x) => x.id === id);
+      return s ? s.name : '؟';
+    }
+    function routeById(id) { return data.routes.find((r) => r.id === id); }
+
+    // Accept Persian/Arabic digits and decimal separators
+    function parseNum(v) {
+      const map = { '۰':0,'۱':1,'۲':2,'۳':3,'۴':4,'۵':5,'۶':6,'۷':7,'۸':8,'۹':9,'٠':0,'١':1,'٢':2,'٣':3,'٤':4,'٥':5,'٦':6,'٧':7,'٨':8,'٩':9 };
+      const t = String(v).trim().replace(/[۰-۹٠-٩]/g, (d) => map[d]).replace(/[٫,]/g, '.');
+      if (t === '' || isNaN(Number(t))) return NaN;
+      return Number(t);
+    }
+
+    function toast(msg) {
+      $('toastText').textContent = msg;
+      $('toast').style.opacity = '1';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { $('toast').style.opacity = '0'; }, 2200);
+    }
+
+    // ---------- Rendering ----------
+    const TAB_INFO = {
+      stops:  { label: 'ایستگاه‌ها', add: '+ ایستگاه جدید', empty: 'هنوز ایستگاهی ثبت نشده.<br>با دکمه «ایستگاه جدید» شروع کنید.' },
+      routes: { label: 'مسیرها',     add: '+ مسیر جدید',   empty: 'هنوز مسیری ثبت نشده.<br>ابتدا ایستگاه‌ها را بسازید، سپس مسیر اضافه کنید.' },
+      buses:  { label: 'اتوبوس‌ها',  add: '+ اتوبوس جدید', empty: 'هنوز اتوبوسی ثبت نشده.<br>ابتدا یک مسیر بسازید، سپس اتوبوس اضافه کنید.' }
+    };
+
+    function renderTabs() {
+      document.querySelectorAll('[data-tab]').forEach((b) => {
+        const k = b.dataset.tab;
+        const n = data[k].length;
+        b.textContent = TAB_INFO[k].label + (n ? ' (' + toFa(n) + ')' : '');
+        b.className = 'rounded-xl py-2 text-base font-bold ' +
+          (k === tab ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600');
+      });
+    }
+
+    function cardButtons(kind, id) {
+      return `
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button data-edit="${kind}:${id}" class="rounded-xl bg-slate-100 py-2 text-base font-medium text-slate-700 active:bg-slate-200">ویرایش</button>
+          <button data-del="${kind}:${id}" class="rounded-xl bg-red-50 py-2 text-base font-medium text-red-600 active:bg-red-100">حذف</button>
+        </div>`;
+    }
+
+    function renderList() {
+      let html = '';
+      if (tab === 'stops') {
+        html = data.stops.map((s) => `
+          <div class="rounded-2xl bg-white p-4 shadow-sm">
+            <div class="flex items-start gap-3">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg">📍</div>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-lg font-bold">${esc(s.name)}</div>
+                <div dir="ltr" class="text-right text-sm text-slate-500">${s.lat}, ${s.lng}</div>
+              </div>
+            </div>
+            ${cardButtons('stop', s.id)}
+          </div>`).join('');
+      } else if (tab === 'routes') {
+        html = data.routes.map((r) => `
+          <div class="rounded-2xl bg-white p-4 shadow-sm">
+            <div class="flex items-start gap-3">
+              <div class="mt-1 h-8 w-8 shrink-0 rounded-xl" style="background:${esc(r.color)}"></div>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-lg font-bold">${esc(r.name)}</div>
+                <div class="text-sm leading-6 text-slate-500">
+                  ${toFa(r.stops.length)} ایستگاه · ${toFa(r.path.length)} نقطه مسیر
+                </div>
+                <div class="mt-1 text-sm leading-6 text-slate-600">${r.stops.map((id) => esc(stopName(id))).join(' ← ')}</div>
+              </div>
+            </div>
+            ${cardButtons('route', r.id)}
+          </div>`).join('');
+      } else {
+        html = data.buses.map((b) => {
+          const r = routeById(b.routeId);
+          return `
+          <div class="rounded-2xl bg-white p-4 shadow-sm">
+            <div class="flex items-start gap-3">
+              <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-bold text-white"
+                   style="background:${r ? esc(r.color) : '#94a3b8'}">${esc(b.number)}</div>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-lg font-bold">به سمت ${esc(b.destination)}</div>
+                <div class="truncate text-sm text-slate-500">${r ? esc(r.name) : 'مسیر نامشخص'}</div>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  <span class="rounded-lg px-2 py-1 text-sm ${OCC_STYLE[b.occupancy] || 'bg-slate-100 text-slate-600'}">${OCC[b.occupancy] || b.occupancy}</span>
+                  <span class="rounded-lg bg-slate-100 px-2 py-1 text-sm text-slate-600">${STATUS[b.status] || esc(b.status)}</span>
+                </div>
+              </div>
+            </div>
+            ${cardButtons('bus', b.id)}
+          </div>`;
+        }).join('');
+      }
+      $('list').innerHTML = html;
+      const empty = data[tab].length === 0;
+      $('emptyState').classList.toggle('hidden', !empty);
+      $('emptyState').innerHTML = TAB_INFO[tab].empty;
+    }
+
+    function render() {
+      renderTabs();
+      $('secTitle').textContent = TAB_INFO[tab].label;
+      $('addBtn').textContent = TAB_INFO[tab].add;
+      renderList();
+    }
+
+    // ---------- Overlay helpers ----------
+    function openSheet(html) {
+      $('sheet').innerHTML = html;
+      $('overlay').style.display = 'flex';
+      $('sheet').scrollTop = 0;
+    }
+    function closeSheet() {
+      $('overlay').style.display = 'none';
+      $('sheet').innerHTML = '';
+    }
+    function formError(msg) {
+      const e = $('fErr');
+      e.textContent = msg;
+      e.classList.remove('hidden');
+      e.scrollIntoView({ block: 'nearest' });
+      return false;
+    }
+    const FORM_BUTTONS = `
+      <p id="fErr" class="mt-3 hidden rounded-xl bg-red-50 px-3 py-2 text-sm leading-6 text-red-700"></p>
+      <div class="mt-5 grid grid-cols-2 gap-3">
+        <button data-act="cancel" class="rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700">انصراف</button>
+        <button data-act="save" class="rounded-2xl bg-blue-600 py-3 text-lg font-bold text-white active:bg-blue-700">ذخیره</button>
+      </div>`;
+    const LABEL = 'mb-1 mt-4 block text-base font-medium';
+
+    // ---------- Stop form ----------
+    function openStopForm(id) {
+      editingId = id;
+      const s = id == null ? null : data.stops.find((x) => x.id === id);
+      openSheet(`
+        <h3 class="mb-2 text-xl font-bold">${s ? 'ویرایش ایستگاه' : 'ایستگاه جدید'}</h3>
+        <label class="${LABEL}" for="fName">نام ایستگاه</label>
+        <input id="fName" class="field" type="text" autocomplete="off" placeholder="مثلاً ایستگاه مرکزی" value="${s ? esc(s.name) : ''}">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="${LABEL}" for="fLat">عرض جغرافیایی</label>
+            <input id="fLat" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="30.281" value="${s ? s.lat : ''}">
+          </div>
+          <div>
+            <label class="${LABEL}" for="fLng">طول جغرافیایی</label>
+            <input id="fLng" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="57.048" value="${s ? s.lng : ''}">
+          </div>
+        </div>
+        ${FORM_BUTTONS}`);
+    }
+
+    function saveStop() {
+      const name = $('fName').value.trim();
+      const lat = parseNum($('fLat').value);
+      const lng = parseNum($('fLng').value);
+      if (!name) return formError('نام ایستگاه را وارد کنید.');
+      if (isNaN(lat) || lat < -90 || lat > 90) return formError('عرض جغرافیایی باید عددی بین ۹۰- تا ۹۰ باشد.');
+      if (isNaN(lng) || lng < -180 || lng > 180) return formError('طول جغرافیایی باید عددی بین ۱۸۰- تا ۱۸۰ باشد.');
+      if (editingId == null) {
+        data.stops.push({ id: nextId(data.stops), name, lat, lng });
+      } else {
+        const s = data.stops.find((x) => x.id === editingId);
+        s.name = name; s.lat = lat; s.lng = lng;
+      }
+      return true;
+    }
+
+    // ---------- Route form ----------
+    function openRouteForm(id) {
+      editingId = id;
+      const r = id == null ? null : routeById(id);
+      formRouteStops = r ? r.stops.slice() : [];
+      formColor = r ? r.color : COLORS[data.routes.length % COLORS.length];
+      const pathText = r ? r.path.map((p) => p[0] + ', ' + p[1]).join('\n') : '';
+
+      const stopOptions = data.stops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+
+      openSheet(`
+        <h3 class="mb-2 text-xl font-bold">${r ? 'ویرایش مسیر' : 'مسیر جدید'}</h3>
+
+        <label class="${LABEL}" for="fName">نام مسیر</label>
+        <input id="fName" class="field" type="text" autocomplete="off" placeholder="مثلاً مسیر دانشگاه" value="${r ? esc(r.name) : ''}">
+
+        <label class="${LABEL}">رنگ مسیر</label>
+        <div class="flex items-center gap-2">
+          <div id="colorSwatches" class="flex flex-1 flex-wrap gap-2"></div>
+          <input id="fColor" type="color" value="${esc(formColor)}" class="h-11 w-12 rounded-xl border border-slate-300 bg-white p-1">
+        </div>
+
+        <label class="${LABEL}">ایستگاه‌های مسیر (به ترتیب)</label>
+        <div id="routeStops" class="space-y-2"></div>
+        ${data.stops.length ? `
+        <div class="mt-2 flex gap-2">
+          <select id="fAddStop" class="field flex-1">${stopOptions}</select>
+          <button data-act="rs-add" class="rounded-2xl bg-blue-50 px-4 text-base font-bold text-blue-700 active:bg-blue-100">افزودن</button>
+        </div>` : `<p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-800">ابتدا از بخش «ایستگاه‌ها» ایستگاه اضافه کنید.</p>`}
+
+        <label class="${LABEL}" for="fPath">مسیر روی نقشه (هر خط یک نقطه: عرض، طول)</label>
+        <textarea id="fPath" class="field" dir="ltr" rows="6" placeholder="30.280, 57.050&#10;30.282, 57.047">${esc(pathText)}</textarea>
+        <button data-act="path-from-stops" class="mt-2 w-full rounded-2xl bg-slate-100 py-3 text-base font-bold text-slate-700 active:bg-slate-200">
+          ساخت مسیر از روی ایستگاه‌ها
+        </button>
+        ${FORM_BUTTONS}`);
+      renderSwatches();
+      renderRouteStops();
+    }
+
+    function renderSwatches() {
+      $('colorSwatches').innerHTML = COLORS.map((c) => `
+        <button data-act="color" data-c="${c}" aria-label="${c}"
+                class="h-9 w-9 rounded-full ${c.toLowerCase() === formColor.toLowerCase() ? 'ring-4 ring-slate-300' : ''}"
+                style="background:${c}"></button>`).join('');
+      $('fColor').value = formColor;
+    }
+
+    function renderRouteStops() {
+      const box = $('routeStops');
+      if (!formRouteStops.length) {
+        box.innerHTML = '<p class="rounded-xl border border-dashed border-slate-300 px-3 py-3 text-sm text-slate-500">هنوز ایستگاهی به این مسیر اضافه نشده.</p>';
+        return;
+      }
+      box.innerHTML = formRouteStops.map((id, i) => `
+        <div class="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2">
+          <span class="w-6 text-center text-sm font-bold text-slate-400">${toFa(i + 1)}</span>
+          <span class="min-w-0 flex-1 truncate text-base">${esc(stopName(id))}</span>
+          <button data-act="rs-up" data-i="${i}" class="h-9 w-9 rounded-xl bg-white text-lg text-slate-600 shadow-sm ${i === 0 ? 'opacity-30' : ''}">↑</button>
+          <button data-act="rs-down" data-i="${i}" class="h-9 w-9 rounded-xl bg-white text-lg text-slate-600 shadow-sm ${i === formRouteStops.length - 1 ? 'opacity-30' : ''}">↓</button>
+          <button data-act="rs-del" data-i="${i}" class="h-9 w-9 rounded-xl bg-red-50 text-lg text-red-600">✕</button>
+        </div>`).join('');
+    }
+
+    function pathFromStops() {
+      const pts = formRouteStops
+        .map((id) => data.stops.find((s) => s.id === id))
+        .filter(Boolean)
+        .map((s) => s.lat + ', ' + s.lng);
+      if (!pts.length) return formError('ابتدا ایستگاه‌های مسیر را انتخاب کنید.');
+      $('fPath').value = pts.join('\n');
+      $('fErr').classList.add('hidden');
+      toast('مسیر از روی ایستگاه‌ها ساخته شد');
+    }
+
+    function saveRoute() {
+      const name = $('fName').value.trim();
+      if (!name) return formError('نام مسیر را وارد کنید.');
+      if (formRouteStops.length < 2) return formError('حداقل دو ایستگاه برای مسیر انتخاب کنید.');
+
+      const lines = $('fPath').value.split('\n').map((l) => l.trim()).filter(Boolean);
+      const path = [];
+      for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i].split(/[\s,،;]+/).filter(Boolean);
+        const lat = parseNum(parts[0]);
+        const lng = parseNum(parts[1]);
+        if (parts.length !== 2 || isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+          return formError('خط ' + toFa(i + 1) + ' در مسیر نقشه درست نیست. فرمت: عرض، طول');
+        }
+        path.push([lat, lng]);
+      }
+
+      const color = $('fColor').value || formColor;
+      if (editingId == null) {
+        data.routes.push({ id: nextId(data.routes), name, color, stops: formRouteStops.slice(), path });
+      } else {
+        const r = routeById(editingId);
+        r.name = name; r.color = color; r.stops = formRouteStops.slice(); r.path = path;
+      }
+      return true;
+    }
+
+    // ---------- Bus form ----------
+    function openBusForm(id) {
+      if (!data.routes.length) {
+        openSheet(`
+          <h3 class="mb-2 text-xl font-bold">ابتدا مسیر بسازید</h3>
+          <p class="mb-5 text-base leading-7 text-slate-600">هر اتوبوس باید به یک مسیر وصل باشد. از بخش «مسیرها» یک مسیر اضافه کنید.</p>
+          <button data-act="cancel" class="w-full rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700">باشه</button>`);
+        return;
+      }
+      editingId = id;
+      const b = id == null ? null : data.buses.find((x) => x.id === id);
+      const opts = (obj, cur) => Object.keys(obj).map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${obj[k]}</option>`).join('');
+      const routeOpts = data.routes.map((r) => `<option value="${r.id}" ${b && b.routeId === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+
+      openSheet(`
+        <h3 class="mb-2 text-xl font-bold">${b ? 'ویرایش اتوبوس' : 'اتوبوس جدید'}</h3>
+
+        <label class="${LABEL}" for="fNumber">شماره اتوبوس</label>
+        <input id="fNumber" class="field" type="text" autocomplete="off" placeholder="۱۲" value="${b ? esc(b.number) : ''}">
+
+        <label class="${LABEL}" for="fRoute">مسیر</label>
+        <select id="fRoute" class="field">${routeOpts}</select>
+
+        <label class="${LABEL}" for="fDest">مقصد</label>
+        <input id="fDest" class="field" type="text" autocomplete="off" placeholder="دانشگاه" value="${esc(b ? b.destination : 'دانشگاه')}">
+
+        <label class="${LABEL}" for="fOcc">وضعیت ظرفیت</label>
+        <select id="fOcc" class="field">${opts(OCC, b ? b.occupancy : 'available')}</select>
+
+        <label class="${LABEL}" for="fStatus">وضعیت اتوبوس</label>
+        <select id="fStatus" class="field">${opts(STATUS, b ? b.status : 'active')}</select>
+        ${FORM_BUTTONS}`);
+    }
+
+    function saveBus() {
+      const number = $('fNumber').value.trim();
+      const destination = $('fDest').value.trim();
+      if (!number) return formError('شماره اتوبوس را وارد کنید.');
+      if (!destination) return formError('مقصد را وارد کنید.');
+      const item = {
+        number,
+        routeId: Number($('fRoute').value),
+        destination,
+        occupancy: $('fOcc').value,
+        status: $('fStatus').value
+      };
+      if (editingId == null) {
+        data.buses.push(Object.assign({ id: nextId(data.buses) }, item));
+      } else {
+        Object.assign(data.buses.find((x) => x.id === editingId), item);
+      }
+      return true;
+    }
+
+    // ---------- Delete / reset ----------
+    function openDelete(kind, id) {
+      pendingDelete = { kind, id };
+      let title, text;
+      if (kind === 'stop') {
+        const s = data.stops.find((x) => x.id === id);
+        const used = data.routes.filter((r) => r.stops.includes(id)).length;
+        title = 'حذف ایستگاه';
+        text = 'ایستگاه «' + s.name + '» حذف شود؟' + (used ? ' این ایستگاه از ' + toFa(used) + ' مسیر هم برداشته می‌شود.' : '');
+      } else if (kind === 'route') {
+        const r = routeById(id);
+        const n = data.buses.filter((b) => b.routeId === id).length;
+        title = 'حذف مسیر';
+        text = 'مسیر «' + r.name + '» حذف شود؟' + (n ? ' ' + toFa(n) + ' اتوبوس این مسیر هم حذف می‌شود.' : '');
+      } else if (kind === 'bus') {
+        const b = data.buses.find((x) => x.id === id);
+        title = 'حذف اتوبوس';
+        text = 'اتوبوس شماره «' + b.number + '» حذف شود؟';
+      } else {
+        title = 'بازگشت به data.js';
+        text = 'همه تغییرات پیش‌نویس پاک می‌شود و داده‌های فایل data.js دوباره بارگذاری می‌شود.';
+      }
+      openSheet(`
+        <h3 class="mb-2 text-xl font-bold">${title}</h3>
+        <p class="mb-5 text-base leading-7 text-slate-600">${esc(text)}</p>
+        <div class="grid grid-cols-2 gap-3">
+          <button data-act="cancel" class="rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700">انصراف</button>
+          <button data-act="confirm-del" class="rounded-2xl bg-red-600 py-3 text-lg font-bold text-white active:bg-red-700">${kind === 'reset' ? 'بازگردانی' : 'حذف'}</button>
+        </div>`);
+    }
+
+    function confirmDelete() {
+      const { kind, id } = pendingDelete;
+      if (kind === 'stop') {
+        data.stops = data.stops.filter((x) => x.id !== id);
+        data.routes.forEach((r) => { r.stops = r.stops.filter((sid) => sid !== id); });
+      } else if (kind === 'route') {
+        data.routes = data.routes.filter((x) => x.id !== id);
+        data.buses = data.buses.filter((b) => b.routeId !== id);
+      } else if (kind === 'bus') {
+        data.buses = data.buses.filter((x) => x.id !== id);
+      } else {
+        data = clone(baseData);
+        try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(OLD_STOPS_KEY); } catch (e) {}
+      }
+      pendingDelete = null;
+      saveDraft();
+      closeSheet();
+      render();
+    }
+
+    // ---------- Build data.js ----------
+    function fmt(arr) {
+      let s = JSON.stringify(arr, null, 2);
+      // keep small number arrays on one line, e.g. [1, 2, 3] and [30.28, 57.05]
+      s = s.replace(/\[[^\[\]{}"]*\]/g, (m) => m.replace(/\s+/g, ' ').replace('[ ', '[').replace(' ]', ']'));
+      // unquote simple keys
+      s = s.replace(/^(\s*)"(\w+)":/gm, '$1$2:');
+      return s;
+    }
+
+    function buildDataJs() {
+      return [
+        'const university = {',
+        '  name: ' + JSON.stringify(uni.name) + ',',
+        '  lat: ' + uni.lat + ',',
+        '  lng: ' + uni.lng,
+        '};',
+        '',
+        'const stops = ' + fmt(data.stops) + ';',
+        '',
+        'const routes = ' + fmt(data.routes) + ';',
+        '',
+        'const buses = ' + fmt(data.buses) + ';',
+        ''
+      ].join('\n');
+    }
+
+    function downloadDataJs() {
+      const blob = new Blob([buildDataJs()], { type: 'text/javascript;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'data.js';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast('فایل data.js آماده شد');
+    }
+
+    async function copyDataJs() {
+      const text = buildDataJs();
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('متن data.js کپی شد');
+      } catch (e) {
+        // Fallback: show the text so it can be copied manually
+        openSheet(`
+          <h3 class="mb-2 text-xl font-bold">متن data.js</h3>
+          <p class="mb-3 text-sm text-slate-500">متن را انتخاب و کپی کنید.</p>
+          <textarea id="fCopy" class="field" dir="ltr" rows="12" readonly>${esc(text)}</textarea>
+          <button data-act="cancel" class="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700">بستن</button>`);
+        const t = $('fCopy'); t.focus(); t.select();
+      }
+    }
+
+    // ---------- Events ----------
+    document.querySelectorAll('[data-tab]').forEach((b) => {
+      b.addEventListener('click', () => { tab = b.dataset.tab; render(); });
+    });
+
+    $('addBtn').addEventListener('click', () => {
+      if (tab === 'stops') openStopForm(null);
+      else if (tab === 'routes') openRouteForm(null);
+      else openBusForm(null);
+    });
+
+    $('list').addEventListener('click', (e) => {
+      const ed = e.target.closest('[data-edit]');
+      const del = e.target.closest('[data-del]');
+      if (ed) {
+        const [kind, id] = ed.dataset.edit.split(':');
+        if (kind === 'stop') openStopForm(Number(id));
+        else if (kind === 'route') openRouteForm(Number(id));
+        else openBusForm(Number(id));
+      }
+      if (del) {
+        const [kind, id] = del.dataset.del.split(':');
+        openDelete(kind, Number(id));
+      }
+    });
+
+    $('overlay').addEventListener('click', (e) => {
+      if (e.target === $('overlay')) return closeSheet();
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      const i = Number(btn.dataset.i);
+
+      if (act === 'cancel') return closeSheet();
+      if (act === 'confirm-del') return confirmDelete();
+
+      if (act === 'save') {
+        const saver = tab === 'stops' ? saveStop : tab === 'routes' ? saveRoute : saveBus;
+        if (saver() === true) { saveDraft(); closeSheet(); render(); }
+        return;
+      }
+
+      if (act === 'color') { formColor = btn.dataset.c; return renderSwatches(); }
+      if (act === 'rs-add') {
+        formRouteStops.push(Number($('fAddStop').value));
+        return renderRouteStops();
+      }
+      if (act === 'rs-del') { formRouteStops.splice(i, 1); return renderRouteStops(); }
+      if (act === 'rs-up' && i > 0) {
+        [formRouteStops[i - 1], formRouteStops[i]] = [formRouteStops[i], formRouteStops[i - 1]];
+        return renderRouteStops();
+      }
+      if (act === 'rs-down' && i < formRouteStops.length - 1) {
+        [formRouteStops[i + 1], formRouteStops[i]] = [formRouteStops[i], formRouteStops[i + 1]];
+        return renderRouteStops();
+      }
+      if (act === 'path-from-stops') return pathFromStops();
+    });
+
+    // Color picker keeps formColor in sync
+    $('overlay').addEventListener('input', (e) => {
+      if (e.target.id === 'fColor') { formColor = e.target.value; renderSwatches(); }
+    });
+
+    $('resetBtn').addEventListener('click', () => openDelete('reset', 0));
+    $('dlBtn').addEventListener('click', downloadDataJs);
+    $('copyBtn').addEventListener('click', copyDataJs);
+
+    render();
+  </script>
+</body>
+</html>
