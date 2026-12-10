@@ -24,6 +24,7 @@
       font-family: 'Vazirmatn', system-ui, sans-serif;
       background: #eef1f5;
       overflow: hidden;
+      overscroll-behavior-y: contain;
     }
     #map {
       position: fixed;
@@ -64,6 +65,11 @@
     }
 
     /* Custom markers */
+    .stop-hit {
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
     .stop-dot {
       width: 16px; height: 16px;
       border-radius: 50%;
@@ -71,6 +77,11 @@
       border: 4px solid #64748b;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
       box-sizing: border-box;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .stop-dot.sel {
+      transform: scale(1.38);
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.28), 0 3px 10px rgba(15, 23, 42, 0.35);
     }
     .uni-pin {
       width: 44px; height: 44px;
@@ -121,11 +132,18 @@
       padding: 10px 20px 20px;
       box-shadow: 0 -4px 40px rgba(15, 23, 42, 0.22);
     }
+    #sheet .sheet-card {
+      max-height: 76vh;
+      max-height: min(76vh, calc(100dvh - 110px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
     .mode-btn {
       border: 0;
       background: transparent;
       border-radius: 16px;
-      padding: 10px 4px;
+      padding: 8px 4px;
       font-family: inherit;
       font-size: 15px;
       font-weight: 700;
@@ -138,8 +156,209 @@
       box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
     }
     .occ-bar { height: 8px; flex: 1; border-radius: 4px; background: #e2e8f0; }
+
+    /* Trip picker */
+    .trip-btn {
+      border: 0;
+      width: 100%;
+      min-height: 48px;
+      font-family: inherit;
+      text-align: right;
+      cursor: pointer;
+    }
+    .pick-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1250;
+      background: rgba(15, 23, 42, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s ease;
+    }
+    .pick-backdrop.open { opacity: 1; pointer-events: auto; }
+    .pick-sheet { z-index: 1300; }
+    .pick-card {
+      max-height: 85vh;
+      max-height: calc(100dvh - 40px - env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-input {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 16px;
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      padding: 8px 42px 8px 40px;
+      font-family: inherit;
+      font-size: 16px;
+      color: #1e293b;
+      outline: none;
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .search-input:focus {
+      border-color: #2563eb;
+      background: #fff;
+      box-shadow: 0 0 0 3px #dbeafe;
+    }
+    .opt {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 48px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      border: 2px solid #e2e8f0;
+      background: #fff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 500;
+      color: #1e293b;
+      text-align: right;
+      cursor: pointer;
+    }
+    .opt.on {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 700;
+    }
+    .go-btn {
+      width: 100%;
+      min-height: 52px;
+      border: 0;
+      border-radius: 18px;
+      background: #2563eb;
+      color: #fff;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+      cursor: pointer;
+    }
+    .go-btn:disabled {
+      background: #cbd5e1;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    /* Plan pins on the map */
+    .place-dot {
+      width: 32px; height: 32px;
+      border-radius: 10px;
+      background: #fff;
+      border: 2px solid #cbd5e1;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+      box-sizing: border-box;
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .place-dot.sel {
+      transform: scale(1.2);
+      border-color: #2563eb;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25), 0 4px 12px rgba(15, 23, 42, 0.3);
+    }
+    .plan-pin-wrap { position: relative; width: 0; height: 0; }
+    .plan-pin {
+      position: absolute;
+      left: 0; bottom: 14px;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      padding: 5px 12px;
+      border-radius: 14px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+      border: 2px solid #fff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+      direction: rtl;
+    }
+    .plan-pin::after {
+      content: '';
+      position: absolute;
+      left: 50%; bottom: -7px;
+      margin-left: -6px;
+      border: 6px solid transparent;
+      border-top-color: inherit;
+      border-bottom: 0;
+      border-top-color: var(--pin, #2563eb);
+    }
+    /* Trip itinerary sheet (supports expanded + minimized peek) */
+    .trip-sheet { z-index: 1200; }
+    .trip-card {
+      display: flex;
+      flex-direction: column;
+      max-height: 78vh;
+      max-height: min(78vh, calc(100dvh - 130px));
+      padding-bottom: 16px;
+    }
+    .trip-sheet.peek .trip-card {
+      padding: 8px 16px 14px;
+      border-radius: 24px;
+    }
+    .trip-drag { touch-action: none; cursor: grab; }
+    .trip-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      margin: 12px -8px 0;
+      padding: 0 8px;
+    }
+    .tl-row { display: flex; gap: 12px; }
+    .tl-rail { flex: none; width: 28px; display: flex; flex-direction: column; align-items: center; }
+    .tl-dot {
+      flex: none;
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      background: #fff;
+      border: 3px solid #94a3b8;
+      box-sizing: border-box;
+    }
+    .tl-line { flex: 1 1 auto; min-height: 24px; width: 0; border-right: 4px solid #94a3b8; margin: 3px 0; }
+    .tl-line.dash { border-right-style: dashed; border-right-width: 3px; }
+    .tl-body { flex: 1 1 auto; min-width: 0; padding-bottom: 18px; }
+    .tl-body summary, details summary { list-style: none; cursor: pointer; min-height: 44px; }
+    .tl-body summary::-webkit-details-marker, details summary::-webkit-details-marker { display: none; }
+    details[open] .chev { transform: rotate(90deg); }
+    .chev { transition: transform .2s ease; display: inline-block; }
+    .fab {
+      position: fixed;
+      right: 12px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+      z-index: 900;
+      display: flex; align-items: center; gap: 6px;
+      min-height: 48px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 24px;
+      background: #fff;
+      color: #1e293b;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: bottom .25s ease;
+    }
+    .fab.above-peek {
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 128px);
+    }
+    .fab.hide { display: none; }
     @media (prefers-reduced-motion: reduce) {
-      .sheet, .bus-pin, .mode-btn { transition: none; }
+      .sheet, .bus-pin, .stop-dot, .place-dot, .mode-btn, .pick-backdrop, .fab { transition: none; }
     }
   </style>
 </head>
@@ -161,17 +380,39 @@
       <button id="modeTo" class="mode-btn" aria-pressed="true">رفتن به دانشگاه</button>
       <button id="modeFrom" class="mode-btn" aria-pressed="false">برگشت از دانشگاه</button>
     </div>
+    <button id="tripBtn" class="header-card trip-btn mt-2 flex items-center gap-3 px-4" aria-haspopup="dialog">
+      <span class="text-xl">🔍</span>
+      <span id="tripBtnText" class="min-w-0 flex-1 truncate text-base font-bold text-slate-700">کجا می‌خواهید بروید؟</span>
+      <span class="text-lg text-slate-400">‹</span>
+    </button>
     <div id="notice" class="pointer-events-auto mt-2 hidden rounded-2xl bg-amber-50/95 px-4 py-3 text-sm leading-7 text-amber-800 shadow"></div>
   </div>
 
   <!-- Full-screen map -->
   <div id="map"></div>
+  <button id="fitBtn" class="fab" aria-label="نمایش همه">🗺 نمایش همه</button>
 
-  <!-- Bus bottom sheet -->
+  <!-- Bus / Station / Place bottom sheet -->
   <div id="sheet" class="sheet" aria-live="polite">
     <div class="sheet-card">
       <div class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-slate-200"></div>
       <div id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- Trip picker sheet -->
+  <div id="pickBackdrop" class="pick-backdrop"></div>
+  <div id="pickSheet" class="sheet pick-sheet" role="dialog" aria-modal="true" aria-label="برنامه سفر">
+    <div class="sheet-card pick-card">
+      <div class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-slate-200"></div>
+      <div id="pickBody"></div>
+    </div>
+  </div>
+
+  <!-- Trip itinerary sheet -->
+  <div id="tripSheet" class="sheet trip-sheet" role="dialog" aria-label="مسیر پیشنهادی">
+    <div id="tripCard" class="sheet-card trip-card">
+      <div id="tripBody" class="flex min-h-0 flex-1 flex-col"></div>
     </div>
   </div>
 
@@ -188,7 +429,9 @@
     const D = {
       stops:  (typeof stops  !== 'undefined') ? stops  : [],
       routes: (typeof routes !== 'undefined') ? routes : [],
-      buses:  (typeof buses  !== 'undefined') ? buses  : []
+      buses:  (typeof buses  !== 'undefined') ? buses  : [],
+      places: ((typeof places !== 'undefined' && Array.isArray(places)) ? places : [])
+        .filter((q) => q && q.name && isFinite(q.lat) && isFinite(q.lng) && q.lat !== null && q.lng !== null)
     };
 
     function esc(s) {
@@ -199,8 +442,39 @@
       n.innerHTML = msg;
       n.classList.remove('hidden');
     }
+    const byId = (id) => document.getElementById(id);
 
-    document.getElementById('uniName').textContent = uni.name;
+    function normFa(s) {
+      const dMap = { '۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9' };
+      return String(s || '')
+        .replace(/[۰-۹٠-٩]/g, (d) => dMap[d])
+        .replace(/[يیى]/g, 'ی')
+        .replace(/[كک]/g, 'ک')
+        .replace(/[ةه]/g, 'ه')
+        .replace(/[أإآا]/g, 'ا')
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/[\u200c\s]+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
+
+    byId('uniName').textContent = uni.name;
+
+    // ---------- University gates ----------
+    const FALLBACK_GATE_IDS = [1, 2];
+    const FALLBACK_GATE_LABELS = { 2: 'درب پارکینگ' };
+    const flaggedGates = D.stops.filter((s) => s.gate === true);
+    const usingFlags = flaggedGates.length > 0;
+    const GATES = usingFlags ? flaggedGates : D.stops.filter((s) => FALLBACK_GATE_IDS.includes(s.id));
+    function isGate(s) { return GATES.some((g) => g.id === s.id); }
+    function stopLabel(s) {
+      if (!s) return '؟';
+      if (isGate(s)) {
+        if (s.gateName) return s.gateName;
+        if (!usingFlags && FALLBACK_GATE_LABELS[s.id]) return FALLBACK_GATE_LABELS[s.id];
+      }
+      return s.name;
+    }
 
     // ---------- Map ----------
     const map = L.map('map', {
@@ -208,7 +482,16 @@
       attributionControl: false
     }).setView([uni.lat, uni.lng], 14);
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    let tileErrors = 0, tileOk = 0;
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+    tiles.on('tileload', () => { tileOk++; });
+    tiles.on('tileerror', () => {
+      tileErrors++;
+      if (tileErrors === 6 && tileOk === 0) {
+        showNotice('نقشه بارگذاری نشد. اتصال اینترنت را بررسی کنید و صفحه را دوباره باز کنید.');
+      }
+    });
+    tiles.addTo(map);
 
     L.control.attribution({ position: 'bottomleft', prefix: false })
       .addAttribution('© OpenStreetMap contributors')
@@ -216,32 +499,71 @@
 
     const bounds = L.latLngBounds([[uni.lat, uni.lng]]);
 
-    // ---------- Routes (drawn first, so markers sit on top) ----------
+    // ---------- Routes (shown when bus or station is selected) ----------
+    const routeLayers = {};
     D.routes.forEach((r) => {
       if (!r.path || r.path.length < 2) return;
-      // white casing under the colored line
-      L.polyline(r.path, { color: '#ffffff', weight: 10, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(map);
-      L.polyline(r.path, { color: r.color, weight: 6, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+      const casing = L.polyline(r.path, { color: '#ffffff', weight: 10, opacity: 0.95, lineCap: 'round', lineJoin: 'round' });
+      const line = L.polyline(r.path, { color: r.color, weight: 6, opacity: 0.95, lineCap: 'round', lineJoin: 'round' });
+      routeLayers[r.id] = L.layerGroup([casing, line]);
       r.path.forEach((p) => bounds.extend(p));
     });
 
-    // ---------- Stops ----------
+    let planRouteIds = [];
+
+    function routesAtStop(stopId) {
+      return D.routes.filter((r) => r.stops && r.stops.includes(stopId));
+    }
+
+    function refreshRoutes() {
+      const vis = new Set(planRouteIds);
+      if (selected) vis.add(selected.route.id);
+      if (selectedStop) routesAtStop(selectedStop.id).forEach((r) => vis.add(r.id));
+      Object.keys(routeLayers).forEach((id) => {
+        const g = routeLayers[id];
+        const want = vis.has(Number(id));
+        if (want && !map.hasLayer(g)) g.addTo(map);
+        else if (!want && map.hasLayer(g)) map.removeLayer(g);
+      });
+    }
+
+    // ---------- Stops (clickable with larger phone tap area) ----------
     function stopColor(stopId) {
       const r = D.routes.find((x) => x.stops && x.stops.includes(stopId));
       return r ? r.color : '#64748b';
     }
 
+    const stopMarkers = {};
     D.stops.forEach((s) => {
       const icon = L.divIcon({
         className: '',
-        html: '<div class="stop-dot" style="border-color:' + esc(stopColor(s.id)) + '"></div>',
-        iconSize: [16, 16],
-        iconAnchor: [8, 8]
+        html: '<div class="stop-hit"><div class="stop-dot" style="border-color:' + esc(stopColor(s.id)) + '"></div></div>',
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
       });
-      L.marker([s.lat, s.lng], { icon: icon })
-        .bindTooltip(esc(s.name), { direction: 'top', offset: [0, -8] })
+      const mk = L.marker([s.lat, s.lng], { icon: icon, zIndexOffset: 200 })
+        .bindTooltip(esc(stopLabel(s)), { direction: 'top', offset: [0, -10] })
         .addTo(map);
+      mk.on('click', () => selectStop(s));
+      stopMarkers[s.id] = mk;
       bounds.extend([s.lat, s.lng]);
+    });
+
+    // ---------- Saved places / landmarks (clickable) ----------
+    const placeMarkers = {};
+    D.places.forEach((pp) => {
+      const mk = L.marker([pp.lat, pp.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: '<div class="place-dot">' + esc(pp.icon || '📍') + '</div>',
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        }),
+        zIndexOffset: 150
+      }).bindTooltip(esc(pp.name), { direction: 'top', offset: [0, -14] }).addTo(map);
+      mk.on('click', () => selectPlace(pp));
+      placeMarkers[pp.id] = mk;
+      bounds.extend([pp.lat, pp.lng]);
     });
 
     // ---------- University ----------
@@ -258,9 +580,7 @@
     // ---------- Buses (moving demo) ----------
     function toFa(n) { return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]); }
 
-    // Demo movement: buses drive back and forth along their route line.
-    // DEMO_SCALE speeds the demo up so movement is visible; ETA uses the same speed.
-    const BASE_SPEED = 8;    // meters per second (about 29 km/h)
+    const BASE_SPEED = 8;
     const DEMO_SCALE = 2;
 
     function routePoints(route) {
@@ -285,7 +605,6 @@
       return best;
     }
 
-    // A track = route line with cumulative distances (meters) and stops placed along it
     const tracks = {};
     function getTrack(route) {
       if (tracks[route.id]) return tracks[route.id];
@@ -295,7 +614,6 @@
       const uniPt = [uni.lat, uni.lng];
       const t = {
         pts: pts, cum: cum, L: cum.length ? cum[cum.length - 1] : 0, stops: [],
-        // true when the end of the line (not the start) is the one closest to the university
         uniAtEnd: pts.length > 1 && distM(pts[pts.length - 1], uniPt) < distM(pts[0], uniPt)
       };
       t.stops = (route.stops || [])
@@ -318,11 +636,9 @@
       return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
     }
 
-    // spread buses of the same route along its line so they don't overlap
     const byRoute = {};
     D.buses.forEach((b) => { (byRoute[b.routeId] = byRoute[b.routeId] || []).push(b); });
 
-    // Direction mode: 'to' = heading to the university, 'from' = heading away from it
     let mode = 'to';
     try { if (localStorage.getItem('zbus_mode') === 'from') mode = 'from'; } catch (err) {}
     function dirFor(track) {
@@ -359,7 +675,7 @@
       });
     });
 
-    // ---------- Bottom sheet ----------
+    // ---------- Shared Bottom Sheet (Bus / Station / Place) ----------
     const OCC = {
       available: { label: 'خالی',       bars: 1, color: '#10b981' },
       nearly:    { label: 'تقریباً پر', bars: 2, color: '#f59e0b' },
@@ -371,9 +687,9 @@
       inactive: { label: 'غیرفعال',   dot: '#94a3b8', bg: '#f1f5f9', fg: '#475569' }
     };
     let selected = null;
+    let selectedStop = null;
+    let selectedPlace = null;
 
-    // Next stop in the bus's direction of travel, and time to reach it.
-    // At the end of the line a bus starts a new trip from the other end.
     function nextStopInfo(e) {
       const st = e.track.stops;
       if (!st.length) return null;
@@ -388,27 +704,34 @@
         if (target) { meters = e.s - target.d; }
         else { target = st[st.length - 1]; meters = e.s + (L - target.d); }
       }
-      return { name: target.stop.name, seconds: meters / e.speed };
+      return { name: stopLabel(target.stop), seconds: meters / e.speed };
     }
 
     function fmtEta(sec) {
+      if (sec < 30) return 'در حال رسیدن';
       if (sec < 60) return 'کمتر از ۱ دقیقه';
       return toFa(Math.ceil(sec / 60)) + ' دقیقه';
     }
 
-    // Destination: the university when heading to it, otherwise the far end of the line
+    function fmtDist(m) {
+      m = Math.round(m);
+      if (m < 1000) return toFa(m) + ' متر';
+      return toFa((m / 1000).toFixed(1).replace('.', '٫')) + ' کیلومتر';
+    }
+
     function destFor(e) {
       if (mode === 'to') return e.bus.destination;
       const st = e.track.stops;
       if (!st.length) return 'پایانه مسیر';
-      return (e.track.uniAtEnd ? st[0] : st[st.length - 1]).stop.name;
+      return stopLabel((e.track.uniAtEnd ? st[0] : st[st.length - 1]).stop);
     }
 
     function updateLive(e) {
       const info = (e.bus.status === 'inactive') ? null : nextStopInfo(e);
-      document.getElementById('liveDest').textContent = destFor(e);
-      document.getElementById('liveNext').textContent = info ? info.name : '—';
-      document.getElementById('liveEta').textContent = info ? fmtEta(info.seconds) : '—';
+      const ld = byId('liveDest'), ln = byId('liveNext'), le = byId('liveEta');
+      if (ld) ld.textContent = destFor(e);
+      if (ln) ln.textContent = info ? info.name : '—';
+      if (le) le.textContent = info ? fmtEta(info.seconds) : '—';
     }
 
     function setSel(e, on) {
@@ -416,6 +739,30 @@
       const pin = el && el.querySelector('.bus-pin');
       if (pin) pin.classList.toggle('sel', on);
       e.marker.setZIndexOffset(on ? 2000 : 1000);
+    }
+
+    function setStopSel(s, on) {
+      const mk = s && stopMarkers[s.id];
+      if (!mk) return;
+      const el = mk.getElement();
+      const dot = el && el.querySelector('.stop-dot');
+      if (dot) dot.classList.toggle('sel', on);
+      mk.setZIndexOffset(on ? 900 : 200);
+    }
+
+    function setPlaceSel(q, on) {
+      const mk = q && placeMarkers[q.id];
+      if (!mk) return;
+      const el = mk.getElement();
+      const dot = el && el.querySelector('.place-dot');
+      if (dot) dot.classList.toggle('sel', on);
+      mk.setZIndexOffset(on ? 900 : 150);
+    }
+
+    function clearSelectionHighlight() {
+      if (selected) { setSel(selected, false); selected = null; }
+      if (selectedStop) { setStopSel(selectedStop, false); selectedStop = null; }
+      if (selectedPlace) { setPlaceSel(selectedPlace, false); selectedPlace = null; }
     }
 
     function fillSheet(e) {
@@ -429,7 +776,7 @@
       document.getElementById('sheetBody').innerHTML =
         '<div class="flex items-center justify-between">' +
           '<span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">داده آزمایشی</span>' +
-          '<button id="sheetClose" aria-label="بستن" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+          '<button id="sheetClose" aria-label="بستن" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
         '</div>' +
 
         '<div class="mt-2 flex items-center gap-3">' +
@@ -471,31 +818,383 @@
       updateLive(e);
     }
 
-    function centerOnBus(e, force) {
-      const sheet = document.getElementById('sheet');
+    // ---------- Station / Place info helpers ----------
+    function arrivalsForStop(stopId) {
+      const active = [], inactive = [];
+      busMarkers.forEach((e) => {
+        const stList = e.track.stops;
+        const idx = stList.findIndex((x) => x.stop.id === stopId);
+        if (idx < 0) return;
+        const target = stList[idx];
+        if (!e.moving) {
+          inactive.push({ e: e, route: e.route, seconds: Infinity, meters: 0, stopsAway: 0 });
+          return;
+        }
+        let meters = e.dir > 0 ? target.d - e.s : e.s - target.d;
+        if (meters < -15) meters += e.track.L;
+        if (meters < 0) meters = 0;
+        const seconds = meters / e.speed;
+
+        // Count intermediate stops ahead of the bus before reaching this stop
+        let stopsAway = 0;
+        if (e.dir > 0) {
+          if (target.d >= e.s - 15) {
+            stopsAway = stList.filter((x) => x.d > e.s + 1 && x.d < target.d - 1).length;
+          } else {
+            stopsAway = stList.filter((x) => x.d > e.s + 1).length + stList.filter((x) => x.d < target.d - 1).length;
+          }
+        } else {
+          if (target.d <= e.s + 15) {
+            stopsAway = stList.filter((x) => x.d < e.s - 1 && x.d > target.d + 1).length;
+          } else {
+            stopsAway = stList.filter((x) => x.d < e.s - 1).length + stList.filter((x) => x.d > target.d + 1).length;
+          }
+        }
+        active.push({ e: e, route: e.route, seconds: seconds, meters: meters, stopsAway: stopsAway });
+      });
+      active.sort((a, b) => a.seconds - b.seconds);
+      return { active: active, inactive: inactive };
+    }
+
+    function arrivalAwayText(a) {
+      const away = a.stopsAway === 0 ? 'ایستگاه بعدی اتوبوس' : toFa(a.stopsAway) + ' ایستگاه مانده';
+      return away + ' · ' + fmtDist(a.meters);
+    }
+
+    function renderStopArrivalsHtml(stopId) {
+      const { active, inactive } = arrivalsForStop(stopId);
+      if (!active.length && !inactive.length) {
+        return '<div class="mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-500">' +
+          'در حال حاضر اتوبوسی برای این ایستگاه ثبت نشده است.</div>';
+      }
+
+      let html = '';
+      if (active.length) {
+        const f = active[0];
+        const occ = OCC[f.e.bus.occupancy] || OCC.available;
+        const st = STATUS[f.e.bus.status] || STATUS.active;
+        html +=
+          '<div class="mt-3 rounded-2xl border-2 p-3.5" style="border-color:' + esc(f.route.color) + '44;background:' + esc(f.route.color) + '0d">' +
+            '<div class="flex items-center justify-between text-xs font-bold text-slate-600">' +
+              '<span>⚡ سریع‌ترین اتوبوس به این ایستگاه</span>' +
+              '<span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium" style="color:' + st.fg + '">' + st.label + '</span>' +
+            '</div>' +
+            '<button data-pick-bus="' + f.e.bus.id + '" class="mt-2 flex w-full items-center gap-3 text-right" style="cursor:pointer">' +
+              '<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xl font-bold text-white shadow-sm" style="background:' + esc(f.route.color) + '">' + esc(toFa(f.e.bus.number)) + '</div>' +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="truncate text-base font-bold text-slate-800">به سمت ' + esc(destFor(f.e)) + '</div>' +
+                '<div id="stopFastAway" class="truncate text-xs text-slate-600">' + esc(arrivalAwayText(f)) + ' · <span style="color:' + occ.color + ';font-weight:700">' + occ.label + '</span></div>' +
+              '</div>' +
+              '<div class="shrink-0 text-left">' +
+                '<div id="stopFastEta" class="text-lg font-bold text-slate-900">' + fmtEta(f.seconds) + '</div>' +
+                '<div class="text-[11px] text-blue-600 font-medium">مشاهده اتوبوس ‹</div>' +
+              '</div>' +
+            '</button>' +
+          '</div>';
+      }
+
+      const rest = active.slice(1).concat(inactive);
+      if (rest.length) {
+        html +=
+          '<div class="mt-3">' +
+            '<div class="mb-1.5 text-xs font-bold text-slate-500">سایر اتوبوس‌های این ایستگاه</div>' +
+            '<div class="space-y-1.5">' +
+              rest.map((a) => {
+                const occ = OCC[a.e.bus.occupancy] || OCC.available;
+                const etaTxt = a.e.moving ? fmtEta(a.seconds) : 'غیرفعال';
+                const subTxt = a.e.moving ? arrivalAwayText(a) + ' · ' + occ.label : esc(a.route.name);
+                return '<button data-pick-bus="' + a.e.bus.id + '" class="flex w-full items-center gap-2.5 rounded-2xl bg-slate-50 px-3 py-2.5 text-right active:bg-slate-100">' +
+                  '<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white" style="background:' + esc(a.route.color) + '">' + esc(toFa(a.e.bus.number)) + '</span>' +
+                  '<div class="min-w-0 flex-1">' +
+                    '<div class="truncate text-sm font-bold text-slate-800">اتوبوس ' + esc(toFa(a.e.bus.number)) + ' · به سمت ' + esc(destFor(a.e)) + '</div>' +
+                    '<div id="stopArrSub_' + a.e.bus.id + '" class="truncate text-xs text-slate-500">' + esc(subTxt) + '</div>' +
+                  '</div>' +
+                  '<span id="stopArrEta_' + a.e.bus.id + '" class="shrink-0 text-sm font-bold text-slate-700">' + etaTxt + '</span>' +
+                '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+      }
+      return html;
+    }
+
+    function fillStopSheet(s) {
+      const rts = routesAtStop(s.id);
+      const gate = isGate(s);
+      const uniDist = distM([s.lat, s.lng], [uni.lat, uni.lng]);
+      const gpsDist = P.gps ? distM([s.lat, s.lng], P.gps) : null;
+
+      const routeChips = rts.length
+        ? rts.map((r) => '<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-white" style="background:' + esc(r.color) + '">' + esc(r.name) + '</span>').join('')
+        : '<span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">بدون مسیر فعال</span>';
+
+      const infoPills =
+        '<div class="mt-2.5 flex flex-wrap gap-1.5 text-xs">' +
+          '<span class="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600">🎓 فاصله تا دانشگاه: ' + fmtDist(uniDist) + ' (' + fmtMin(walkMin(uniDist)) + ' پیاده)</span>' +
+          (gpsDist != null ? '<span class="rounded-lg bg-blue-50 px-2.5 py-1 font-medium text-blue-700">🎯 از شما: ' + fmtDist(gpsDist) + ' (' + fmtMin(walkMin(gpsDist)) + ')</span>' : '') +
+        '</div>';
+
+      const routesDetailHtml = rts.map((r) => {
+        const track = getTrack(r);
+        const stList = track.stops;
+        const ordered = (dirFor(track) > 0 ? stList.slice() : stList.slice().reverse());
+        const idx = ordered.findIndex((x) => x.stop.id === s.id);
+        const prevS = idx > 0 ? ordered[idx - 1].stop : null;
+        const nextS = (idx >= 0 && idx < ordered.length - 1) ? ordered[idx + 1].stop : null;
+
+        const listItems = ordered.map((x) => {
+          const isCur = x.stop.id === s.id;
+          return '<button data-jump-stop="' + x.stop.id + '" class="flex w-full items-center gap-2 py-1.5 text-right text-sm ' + (isCur ? 'font-bold text-blue-700' : 'text-slate-600') + '">' +
+            '<span class="h-2.5 w-2.5 shrink-0 rounded-full ' + (isCur ? 'ring-4 ring-blue-100' : '') + '" style="background:' + esc(r.color) + '"></span>' +
+            '<span class="flex-1 truncate">' + esc(stopLabel(x.stop)) + (isCur ? ' (همین ایستگاه)' : '') + '</span>' +
+            (!isCur ? '<span class="text-xs text-slate-400">مشاهده ‹</span>' : '') +
+          '</button>';
+        }).join('');
+
+        return '<details class="mt-2.5 rounded-2xl border border-slate-200 bg-white px-3.5">' +
+          '<summary class="flex items-center gap-2 py-2.5 text-sm font-bold text-slate-700">' +
+            '<span class="h-3 w-3 shrink-0 rounded-full" style="background:' + esc(r.color) + '"></span>' +
+            '<div class="min-w-0 flex-1">' +
+              '<div class="truncate">' + esc(r.name) + ' · ' + toFa(ordered.length) + ' ایستگاه</div>' +
+              '<div class="truncate text-xs font-normal text-slate-500">' +
+                (prevS ? 'قبلی: ' + esc(stopLabel(prevS)) : 'شروع مسیر') +
+                '  ·  ' +
+                (nextS ? 'بعدی: ' + esc(stopLabel(nextS)) : 'پایان مسیر') +
+              '</div>' +
+            '</div>' +
+            '<span class="chev text-slate-400">‹</span>' +
+          '</summary>' +
+          '<div class="border-t border-slate-100 py-2">' + listItems + '</div>' +
+        '</details>';
+      }).join('');
+
+      byId('sheetBody').innerHTML =
+        '<div class="flex items-center justify-between">' +
+          '<div class="flex items-center gap-1.5">' +
+            '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">' + (gate ? '🚪 درب دانشگاه' : '🚏 ایستگاه اتوبوس') + '</span>' +
+            '<span class="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">داده آزمایشی</span>' +
+          '</div>' +
+          '<button id="sheetClose" aria-label="بستن" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+        '</div>' +
+
+        '<div class="mt-2 flex items-center gap-3">' +
+          '<div class="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl text-2xl text-white" style="width:52px;height:52px;background:' + esc(stopColor(s.id)) + '">' + (gate ? '🚪' : '🚏') + '</div>' +
+          '<div class="min-w-0 flex-1">' +
+            '<h2 class="truncate text-xl font-bold text-slate-800">' + esc(stopLabel(s)) + '</h2>' +
+            '<div class="mt-1 flex flex-wrap gap-1.5">' + routeChips + '</div>' +
+          '</div>' +
+        '</div>' +
+
+        infoPills +
+
+        '<div class="mt-3 grid grid-cols-2 gap-2">' +
+          '<button data-stop-act="from" class="flex items-center justify-center gap-1.5 rounded-2xl bg-blue-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-blue-700" style="min-height:48px">🚀 شروع سفر از اینجا</button>' +
+          '<button data-stop-act="to" class="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-emerald-700" style="min-height:48px">🎯 می‌خواهم به اینجا بروم</button>' +
+        '</div>' +
+
+        '<div id="stopArrivalsBox">' + renderStopArrivalsHtml(s.id) + '</div>' +
+
+        (routesDetailHtml ? '<div class="mt-3"><div class="text-xs font-bold text-slate-500">مسیرها و ایستگاه‌ها</div>' + routesDetailHtml + '</div>' : '');
+
+      byId('sheetClose').addEventListener('click', closeSheet);
+    }
+
+    function nearestStopTo(lat, lng) {
+      let best = null, bd = Infinity;
+      D.stops.forEach((s) => {
+        const d = distM([lat, lng], [s.lat, s.lng]);
+        if (d < bd) { bd = d; best = { stop: s, dist: d }; }
+      });
+      return best;
+    }
+
+    function fillPlaceSheet(q) {
+      const uniDist = distM([q.lat, q.lng], [uni.lat, uni.lng]);
+      const near = nearestStopTo(q.lat, q.lng);
+
+      byId('sheetBody').innerHTML =
+        '<div class="flex items-center justify-between">' +
+          '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">' + esc(q.icon || '📍') + ' مکان / نقطه مهم</span>' +
+          '<button id="sheetClose" aria-label="بستن" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+        '</div>' +
+
+        '<div class="mt-2 flex items-center gap-3">' +
+          '<div class="flex shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-2xl" style="width:52px;height:52px">' + esc(q.icon || '📍') + '</div>' +
+          '<div class="min-w-0 flex-1">' +
+            '<h2 class="truncate text-xl font-bold text-slate-800">' + esc(q.name) + '</h2>' +
+            '<div class="text-sm text-slate-500">🎓 فاصله تا دانشگاه: ' + fmtDist(uniDist) + ' (' + fmtMin(walkMin(uniDist)) + ' پیاده)</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="mt-3 grid grid-cols-2 gap-2">' +
+          '<button data-place-act="from" class="flex items-center justify-center gap-1.5 rounded-2xl bg-blue-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-blue-700" style="min-height:48px">🚀 شروع سفر از اینجا</button>' +
+          '<button data-place-act="to" class="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-emerald-700" style="min-height:48px">🎯 می‌خواهم به اینجا بروم</button>' +
+        '</div>' +
+
+        (near ? '<div class="mt-3 rounded-2xl bg-slate-50 p-3.5">' +
+          '<div class="text-xs font-bold text-slate-500">نزدیک‌ترین ایستگاه اتوبوس</div>' +
+          '<button data-jump-stop="' + near.stop.id + '" class="mt-1.5 flex w-full items-center justify-between text-right">' +
+            '<span class="text-base font-bold text-slate-800">🚏 ' + esc(stopLabel(near.stop)) + '</span>' +
+            '<span class="text-sm font-medium text-blue-600">' + fmtDist(near.dist) + ' (' + fmtMin(walkMin(near.dist)) + ') ‹</span>' +
+          '</button>' +
+        '</div>' +
+        '<div id="stopArrivalsBox">' + renderStopArrivalsHtml(near.stop.id) + '</div>' : '');
+
+      byId('sheetClose').addEventListener('click', closeSheet);
+    }
+
+    let lastFastBusId = null;
+    function updateStopLive() {
+      const targetStopId = selectedStop ? selectedStop.id : (selectedPlace ? (nearestStopTo(selectedPlace.lat, selectedPlace.lng) || {}).stop?.id : null);
+      if (!targetStopId) return;
+      const { active } = arrivalsForStop(targetStopId);
+      const fastId = active.length ? active[0].e.bus.id : null;
+      if (fastId !== lastFastBusId) {
+        lastFastBusId = fastId;
+        const box = byId('stopArrivalsBox');
+        if (box) box.innerHTML = renderStopArrivalsHtml(targetStopId);
+        return;
+      }
+      if (active.length) {
+        const f = active[0];
+        const etaEl = byId('stopFastEta');
+        const awayEl = byId('stopFastAway');
+        const occ = OCC[f.e.bus.occupancy] || OCC.available;
+        if (etaEl) etaEl.textContent = fmtEta(f.seconds);
+        if (awayEl) awayEl.innerHTML = esc(arrivalAwayText(f)) + ' · <span style="color:' + occ.color + ';font-weight:700">' + occ.label + '</span>';
+      }
+      active.slice(1).forEach((a) => {
+        const occ = OCC[a.e.bus.occupancy] || OCC.available;
+        const eEl = byId('stopArrEta_' + a.e.bus.id);
+        const sEl = byId('stopArrSub_' + a.e.bus.id);
+        if (eEl) eEl.textContent = fmtEta(a.seconds);
+        if (sEl) sEl.textContent = arrivalAwayText(a) + ' · ' + occ.label;
+      });
+    }
+
+    function centerOnLatLng(ll, force) {
+      const sheet = byId('sheet');
       const size = map.getSize();
-      const p = map.latLngToContainerPoint(e.marker.getLatLng());
-      const topEdge = 160, bottomEdge = size.y - sheet.offsetHeight - 20;
+      const p = map.latLngToContainerPoint(ll);
+      const topEdge = headerH() + 20, bottomEdge = size.y - Math.min(sheet.offsetHeight || 260, size.y * 0.65) - 20;
       const inView = p.y > topEdge && p.y < bottomEdge && p.x > 30 && p.x < size.x - 30;
       if (!force && inView) return;
       map.panBy([p.x - size.x / 2, p.y - (topEdge + bottomEdge) / 2], { animate: true });
     }
 
     function selectBus(e) {
-      if (selected && selected !== e) setSel(selected, false);
+      closePicker();
+      if (tripPlan) setTripPeek(true, false);
+      clearSelectionHighlight();
       selected = e;
       setSel(e, true);
       fillSheet(e);
-      document.getElementById('sheet').classList.add('open');
-      requestAnimationFrame(() => centerOnBus(e, true));
+      refreshRoutes();
+      byId('sheet').classList.add('open');
+      byId('sheet').querySelector('.sheet-card').scrollTop = 0;
+      updateFab();
+      requestAnimationFrame(() => centerOnLatLng(e.marker.getLatLng(), true));
+    }
+
+    function selectStop(s) {
+      closePicker();
+      if (tripPlan) setTripPeek(true, false);
+      clearSelectionHighlight();
+      selectedStop = s;
+      const { active } = arrivalsForStop(s.id);
+      lastFastBusId = active.length ? active[0].e.bus.id : null;
+      setStopSel(s, true);
+      fillStopSheet(s);
+      refreshRoutes();
+      byId('sheet').classList.add('open');
+      byId('sheet').querySelector('.sheet-card').scrollTop = 0;
+      updateFab();
+      requestAnimationFrame(() => centerOnLatLng([s.lat, s.lng], true));
+    }
+
+    function selectPlace(q) {
+      closePicker();
+      if (tripPlan) setTripPeek(true, false);
+      clearSelectionHighlight();
+      selectedPlace = q;
+      const near = nearestStopTo(q.lat, q.lng);
+      const { active } = near ? arrivalsForStop(near.stop.id) : { active: [] };
+      lastFastBusId = active.length ? active[0].e.bus.id : null;
+      setPlaceSel(q, true);
+      fillPlaceSheet(q);
+      refreshRoutes();
+      byId('sheet').classList.add('open');
+      byId('sheet').querySelector('.sheet-card').scrollTop = 0;
+      updateFab();
+      requestAnimationFrame(() => centerOnLatLng([q.lat, q.lng], true));
     }
 
     function closeSheet() {
-      document.getElementById('sheet').classList.remove('open');
-      if (selected) { setSel(selected, false); selected = null; }
+      byId('sheet').classList.remove('open');
+      clearSelectionHighlight();
+      lastFastBusId = null;
+      refreshRoutes();
+      updateFab();
     }
 
-    map.on('click', closeSheet);
+    // Handle clicks inside station/place sheet (bus jump, stop jump, start/end trip actions)
+    byId('sheetBody').addEventListener('click', (ev) => {
+      const busBtn = ev.target.closest('[data-pick-bus]');
+      if (busBtn) {
+        const entry = busMarkers.find((x) => x.bus.id === Number(busBtn.dataset.pickBus));
+        if (entry) selectBus(entry);
+        return;
+      }
+      const jumpBtn = ev.target.closest('[data-jump-stop]');
+      if (jumpBtn) {
+        const st = D.stops.find((x) => x.id === Number(jumpBtn.dataset.jumpStop));
+        if (st) selectStop(st);
+        return;
+      }
+      const stopAct = ev.target.closest('[data-stop-act]');
+      if (stopAct && selectedStop) {
+        const s = selectedStop;
+        const act = stopAct.dataset.stopAct; // 'from' or 'to'
+        closeSheet();
+        if (isGate(s)) {
+          // Gate selected: 'from' means leaving uni (mode='from'), 'to' means going to uni (mode='to')
+          setMode(act);
+          P.gateId = s.id;
+          openPicker();
+        } else {
+          // Regular stop: 'from' -> start here & go to uni ('to'); 'to' -> start at uni & go here ('from')
+          const targetMode = (act === 'from') ? 'to' : 'from';
+          setMode(targetMode);
+          P.otherType = 'stop';
+          P.otherStopId = s.id;
+          P.otherPlaceId = null;
+          if (!P.gateId && GATES.length) P.gateId = GATES[0].id;
+          submitTrip();
+        }
+        return;
+      }
+      const placeAct = ev.target.closest('[data-place-act]');
+      if (placeAct && selectedPlace) {
+        const q = selectedPlace;
+        const act = placeAct.dataset.placeAct;
+        closeSheet();
+        const targetMode = (act === 'from') ? 'to' : 'from';
+        setMode(targetMode);
+        P.otherType = 'place';
+        P.otherPlaceId = q.id;
+        P.otherStopId = null;
+        if (!P.gateId && GATES.length) P.gateId = GATES[0].id;
+        submitTrip();
+      }
+    });
+
+    map.on('click', () => {
+      closeSheet();
+      const ts = byId('tripSheet');
+      if (ts.classList.contains('open') && !ts.classList.contains('peek')) {
+        setTripPeek(true);
+      }
+    });
 
     // ---------- Animation loop ----------
     let lastT = performance.now(), lastLive = 0;
@@ -507,15 +1206,20 @@
         if (!e.moving) return;
         e.s += e.dir * e.speed * dt;
         const L = e.track.L;
-        if (e.s >= L) e.s -= L;          // new trip from the start of the line
-        else if (e.s <= 0) e.s += L;     // new trip from the end of the line
+        if (e.s >= L) e.s -= L;
+        else if (e.s <= 0) e.s += L;
         e.marker.setLatLng(pointAt(e.track, e.s));
       });
 
-      if (selected && now - lastLive > 1000) {
+      if (now - lastLive > 1000) {
         lastLive = now;
-        updateLive(selected);
-        centerOnBus(selected, false);
+        if (selected) {
+          updateLive(selected);
+          centerOnLatLng(selected.marker.getLatLng(), false);
+        }
+        if (selectedStop || selectedPlace) {
+          updateStopLive();
+        }
       }
       requestAnimationFrame(frame);
     }
@@ -538,16 +1242,889 @@
       busMarkers.forEach((e) => { e.dir = dirFor(e.track); });
       paintMode();
       if (selected) updateLive(selected);
+      if (selectedStop) fillStopSheet(selectedStop);
+      if (selectedPlace) fillPlaceSheet(selectedPlace);
+      onModeChangedForTrip();
     }
 
     document.getElementById('modeTo').addEventListener('click', () => setMode('to'));
     document.getElementById('modeFrom').addEventListener('click', () => setMode('from'));
     paintMode();
 
-    // ---------- Fit view / notices ----------
-    if (bounds.isValid() && (D.stops.length || D.routes.length)) {
-      map.fitBounds(bounds, { paddingTopLeft: [30, 160], paddingBottomRight: [30, 40], maxZoom: 16 });
+    // ---------- Trip engine ----------
+    const WALK_M_PER_MIN = 80;
+    const MAX_WALK_M = 1500;
+    const TRANSFER_M = 150;
+
+    function walkMin(m) { return m < 15 ? 0 : Math.ceil(m / WALK_M_PER_MIN); }
+    function pt(o) { return [o.lat, o.lng]; }
+    function stopEnd(s) { return { label: stopLabel(s), lat: s.lat, lng: s.lng, stopId: s.id }; }
+
+    function activeRoutes() {
+      const m = {};
+      busMarkers.forEach((e) => {
+        if (!e.moving) return;
+        const k = e.route.id;
+        (m[k] = m[k] || { route: e.route, track: e.track, buses: [], dir: e.dir }).buses.push(e);
+      });
+      return Object.keys(m).map((k) => m[k]);
     }
+
+    function reachSec(e, d) {
+      let m = e.dir > 0 ? d - e.s : e.s - d;
+      if (m < -15) m += e.track.L;
+      if (m < 0) m = 0;
+      return m / e.speed;
+    }
+
+    function nextBus(buses, d, tSec) {
+      let best = null;
+      buses.forEach((e) => {
+        const period = e.track.L / e.speed;
+        let w = reachSec(e, d) - tSec;
+        while (w < 0) w += period;
+        if (!best || w < best.wait) best = { e: e, wait: w };
+      });
+      return best;
+    }
+
+    function walkLeg(from, to) {
+      const meters = Math.round(distM(pt(from), pt(to)));
+      return { type: 'walk', from: from, to: to, meters: meters, minutes: walkMin(meters) };
+    }
+    function waitLeg(rc, stop, nb) {
+      return {
+        type: 'wait', stop: stopEnd(stop), seconds: Math.round(nb.wait), minutes: Math.max(0, Math.ceil(nb.wait / 60)),
+        routeId: rc.route.id, color: rc.route.color, busNumber: nb.e.bus.number,
+        occupancy: nb.e.bus.occupancy, status: nb.e.bus.status
+      };
+    }
+    function rideLeg(rc, e, st, i, j, rideM, rideSec) {
+      const between = (rc.dir > 0 ? st.slice(i + 1, j) : st.slice(j + 1, i).reverse()).map((x) => stopEnd(x.stop));
+      return {
+        type: 'ride', routeId: rc.route.id, routeName: rc.route.name, color: rc.route.color,
+        busNumber: e.bus.number, occupancy: e.bus.occupancy, status: e.bus.status,
+        from: stopEnd(st[i].stop), to: stopEnd(st[j].stop), between: between,
+        stopCount: between.length + 1, meters: Math.round(rideM), minutes: Math.max(1, Math.ceil(rideSec / 60))
+      };
+    }
+    function sumMin(legs) { return legs.reduce((a, l) => a + l.minutes, 0); }
+    function after(dir, i, j) { return dir > 0 ? j > i : j < i; }
+
+    function findDirect(O, Dn, rcs) {
+      let best = null;
+      rcs.forEach((rc) => {
+        const st = rc.track.stops;
+        for (let i = 0; i < st.length; i++) {
+          for (let j = 0; j < st.length; j++) {
+            if (i === j || !after(rc.dir, i, j)) continue;
+            const si = st[i], sj = st[j];
+            const w1 = distM(pt(O), [si.stop.lat, si.stop.lng]);
+            const w2 = distM([sj.stop.lat, sj.stop.lng], pt(Dn));
+            if (w1 > MAX_WALK_M || w2 > MAX_WALK_M) continue;
+            const rideM = Math.abs(sj.d - si.d);
+            if (rideM < 1) continue;
+            const nb = nextBus(rc.buses, si.d, (w1 / WALK_M_PER_MIN) * 60);
+            if (!nb) continue;
+            const legs = [
+              walkLeg(O, stopEnd(si.stop)),
+              waitLeg(rc, si.stop, nb),
+              rideLeg(rc, nb.e, st, i, j, rideM, rideM / nb.e.speed),
+              walkLeg(stopEnd(sj.stop), Dn)
+            ];
+            const tot = sumMin(legs);
+            if (!best || tot < best.totalMin) best = { kind: 'bus', totalMin: tot, legs: legs };
+          }
+        }
+      });
+      return best;
+    }
+
+    function findTransfer(O, Dn, rcs) {
+      let best = null;
+      rcs.forEach((r1) => rcs.forEach((r2) => {
+        if (r1 === r2) return;
+        const a = r1.track.stops, b = r2.track.stops;
+        for (let i = 0; i < a.length; i++) {
+          const si = a[i];
+          const w1 = distM(pt(O), [si.stop.lat, si.stop.lng]);
+          if (w1 > MAX_WALK_M) continue;
+          for (let k = 0; k < a.length; k++) {
+            if (k === i || !after(r1.dir, i, k)) continue;
+            const sk = a[k];
+            for (let t = 0; t < b.length; t++) {
+              const st2 = b[t];
+              const tw = distM([sk.stop.lat, sk.stop.lng], [st2.stop.lat, st2.stop.lng]);
+              if (tw > TRANSFER_M) continue;
+              for (let j = 0; j < b.length; j++) {
+                if (j === t || !after(r2.dir, t, j)) continue;
+                const sj = b[j];
+                const w2 = distM([sj.stop.lat, sj.stop.lng], pt(Dn));
+                if (w2 > MAX_WALK_M) continue;
+                const ride1M = Math.abs(sk.d - si.d), ride2M = Math.abs(sj.d - st2.d);
+                if (ride1M < 1 || ride2M < 1) continue;
+                const nb1 = nextBus(r1.buses, si.d, (w1 / WALK_M_PER_MIN) * 60);
+                if (!nb1) continue;
+                const tArr = (w1 / WALK_M_PER_MIN) * 60 + nb1.wait + ride1M / nb1.e.speed + (tw / WALK_M_PER_MIN) * 60;
+                const nb2 = nextBus(r2.buses, st2.d, tArr);
+                if (!nb2) continue;
+                const legs = [
+                  walkLeg(O, stopEnd(si.stop)),
+                  waitLeg(r1, si.stop, nb1),
+                  rideLeg(r1, nb1.e, a, i, k, ride1M, ride1M / nb1.e.speed),
+                  walkLeg(stopEnd(sk.stop), stopEnd(st2.stop)),
+                  waitLeg(r2, st2.stop, nb2),
+                  rideLeg(r2, nb2.e, b, t, j, ride2M, ride2M / nb2.e.speed),
+                  walkLeg(stopEnd(sj.stop), Dn)
+                ];
+                const tot = sumMin(legs);
+                if (!best || tot < best.totalMin) best = { kind: 'bus', totalMin: tot, legs: legs };
+              }
+            }
+          }
+        }
+      }));
+      return best;
+    }
+
+    function planTrip(req) {
+      const O = req.origin, Dn = req.destination;
+      const walkPlan = { kind: 'walk', legs: [walkLeg(O, Dn)] };
+      walkPlan.totalMin = sumMin(walkPlan.legs);
+      const rcs = activeRoutes();
+      const bus = findDirect(O, Dn, rcs) || findTransfer(O, Dn, rcs);
+      let plan;
+      if (!bus) {
+        plan = walkPlan;
+        plan.reason = rcs.length ? 'no-route' : 'no-bus';
+      } else if (walkPlan.totalMin <= bus.totalMin) {
+        plan = walkPlan;
+        plan.alt = bus;
+        plan.reason = 'walk-better';
+      } else {
+        plan = bus;
+        plan.walkOnly = walkPlan;
+      }
+      plan.transfers = Math.max(0, plan.legs.filter((l) => l.type === 'ride').length - 1);
+      plan.simulated = plan.legs.some((l) => l.type === 'wait');
+      plan.departure = new Date();
+      plan.arrival = new Date(Date.now() + plan.totalMin * 60000);
+      return plan;
+    }
+
+    // ---------- Searchable Trip Picker ----------
+    const P = {
+      gateId: GATES.length ? GATES[0].id : null,
+      otherType: 'stop',
+      otherStopId: null,
+      otherPlaceId: null,
+      query: '',
+      err: '',
+      gps: null,
+      gpsStatus: 'idle'
+    };
+    let tripRequest = null;
+    let tripPlan = null;
+    let tripPeek = false;
+
+    function paintTripBtn() {
+      const t = byId('tripBtnText');
+      if (tripRequest) {
+        t.textContent = tripRequest.origin.label + '  ←  ' + tripRequest.destination.label;
+      } else {
+        t.textContent = 'کجا می‌خواهید بروید؟';
+      }
+    }
+
+    function onModeChangedForTrip() {
+      closeTrip();
+      P.otherType = 'stop';
+      P.otherStopId = null;
+      P.otherPlaceId = null;
+      P.query = '';
+      P.err = '';
+      paintTripBtn();
+      if (byId('pickSheet').classList.contains('open')) renderPicker();
+    }
+
+    function optBtn(attrs, on, icon, label) {
+      return '<button class="opt' + (on ? ' on' : '') + '" ' + attrs + '>' +
+        '<span class="text-lg">' + icon + '</span>' +
+        '<span class="min-w-0 flex-1 truncate">' + esc(label) + '</span>' +
+        (on ? '<span class="text-lg">✓</span>' : '') +
+        '</button>';
+    }
+
+    function section(title, badge, inner) {
+      return '<div class="mt-4">' +
+        '<div class="mb-2 flex items-center justify-between">' +
+          '<div class="text-base font-bold text-slate-800">' + title + '</div>' +
+          (badge ? '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">' + badge + '</span>' : '') +
+        '</div>' + inner + '</div>';
+    }
+
+    function canGo() {
+      if (!GATES.length) return false;
+      if (P.otherType === 'gps') return !!P.gps;
+      if (P.otherType === 'place') return P.otherPlaceId != null;
+      return P.otherStopId != null;
+    }
+
+    function fmtMin(m) { return m < 1 ? 'کمتر از ۱ دقیقه' : toFa(m) + ' دقیقه'; }
+
+    function renderPickLists() {
+      const listsEl = byId('pickLists');
+      if (!listsEl) return;
+
+      const to = mode === 'to';
+      const nq = normFa(P.query);
+      const freeAll = D.stops.filter((s) => !isGate(s));
+      const free = nq ? freeAll.filter((s) => normFa(stopLabel(s)).includes(nq)) : freeAll;
+      const matchedPlaces = nq ? D.places.filter((q) => normFa(q.name).includes(nq)) : D.places;
+
+      const hasPlaces = matchedPlaces.length > 0;
+      const subHead = (t) => '<div class="mb-1.5 mt-1 text-sm font-medium text-slate-500">' + t + '</div>';
+
+      const stopList = free.length
+        ? '<div class="space-y-2">' + free.map((s) => optBtn('data-stop="' + s.id + '"',
+            P.otherType === 'stop' && P.otherStopId === s.id, '📍', stopLabel(s))).join('') + '</div>'
+        : '';
+
+      const placeList = hasPlaces
+        ? '<div class="' + (free.length ? 'mt-3' : '') + '">' + subHead('مکان‌ها') + '<div class="space-y-2">' +
+            matchedPlaces.map((q) => optBtn('data-place="' + q.id + '"',
+              P.otherType === 'place' && P.otherPlaceId === q.id, q.icon || '📍', q.name)).join('') + '</div></div>'
+        : '';
+
+      let gpsBlock = '';
+      if (to) {
+        const showGps = !nq || normFa('موقعیت فعلی من gps').includes(nq);
+        if (showGps) {
+          const gpsOn = P.otherType === 'gps' && P.gpsStatus === 'ok';
+          let gpsMsg = '';
+          if (P.gpsStatus === 'loading') gpsMsg = '<div class="mt-2 text-sm text-slate-500">در حال پیدا کردن موقعیت شما…</div>';
+          if (P.gpsStatus === 'fail') gpsMsg = '<div class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm leading-7 text-amber-800">دسترسی به موقعیت ممکن نشد. یکی از ایستگاه‌ها را به‌عنوان مبدأ انتخاب کنید.</div>';
+          gpsBlock = '<div class="mb-2">' +
+            optBtn('data-gps="1"', gpsOn, '🎯', 'موقعیت فعلی من') + gpsMsg + '</div>';
+        }
+      }
+
+      const emptyMsg = nq
+        ? '<div class="rounded-2xl bg-slate-50 px-4 py-4 text-center text-sm text-slate-500">ایستگاه یا مکانی با عبارت «' + esc(P.query.trim()) + '» پیدا نشد.</div>'
+        : '<div class="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">ایستگاه دیگری ثبت نشده است.</div>';
+
+      const combined = (free.length || hasPlaces)
+        ? (hasPlaces && free.length ? subHead('ایستگاه‌ها') : '') + stopList + placeList
+        : (gpsBlock ? '' : emptyMsg);
+
+      listsEl.innerHTML = gpsBlock + combined;
+
+      const gateEl = byId('pickGates');
+      if (gateEl) {
+        gateEl.innerHTML = '<div class="grid grid-cols-2 gap-2">' +
+          GATES.map((g) => optBtn('data-gate="' + g.id + '"', g.id === P.gateId, '🚪', stopLabel(g))).join('') +
+          '</div>';
+      }
+
+      const errEl = byId('pickErr');
+      if (errEl) {
+        errEl.textContent = P.err || '';
+        errEl.classList.toggle('hidden', !P.err);
+      }
+      const goEl = byId('pickGoBtn');
+      if (goEl) goEl.disabled = !canGo();
+
+      const clrEl = byId('pickClear');
+      if (clrEl) clrEl.classList.toggle('hidden', !P.query);
+    }
+
+    function renderPicker() {
+      const body = byId('pickBody');
+      const head =
+        '<div class="flex items-center justify-between">' +
+          '<h2 class="text-xl font-bold text-slate-800">برنامه سفر</h2>' +
+          '<button data-act="close" aria-label="بستن" class="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+        '</div>';
+
+      if (!GATES.length) {
+        body.innerHTML = head +
+          '<div class="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-800">' +
+          'درب‌های دانشگاه در data.js پیدا نشد. ایستگاه‌هایی با شناسه ۱ و ۲ (درب اصلی و درب پارکینگ) لازم است.</div>';
+        return;
+      }
+
+      const to = mode === 'to';
+      const lockBadge = '🔒 درب دانشگاه';
+      const searchHint = to ? 'جستجوی ایستگاه یا مکان مبدأ…' : 'جستجوی ایستگاه یا مکان مقصد…';
+      const searchBox =
+        '<div class="search-wrap mb-3">' +
+          '<span class="pointer-events-none absolute right-3.5 text-base text-slate-400">🔍</span>' +
+          '<input id="pickSearch" class="search-input" type="search" autocomplete="off" placeholder="' + searchHint + '" value="' + esc(P.query) + '">' +
+          '<button id="pickClear" type="button" data-act="clear-q" aria-label="پاک کردن جستجو" class="' + (P.query ? '' : 'hidden ') + 'absolute left-2 flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-sm text-slate-600">✕</button>' +
+        '</div>';
+
+      const freeSection = section(to ? 'مبدأ' : 'مقصد', '', searchBox + '<div id="pickLists"></div>');
+      const gateSection = section(to ? 'مقصد' : 'مبدأ', lockBadge, '<div id="pickGates"></div>');
+
+      body.innerHTML = head +
+        (to ? freeSection + gateSection : gateSection + freeSection) +
+        '<div id="pickErr" class="mt-4 hidden rounded-xl bg-red-50 px-3 py-2 text-sm leading-7 text-red-700"></div>' +
+        '<div class="mt-5"><button id="pickGoBtn" class="go-btn" data-act="go" disabled>نمایش مسیر پیشنهادی</button></div>';
+
+      renderPickLists();
+    }
+
+    function openPicker() {
+      closeSheet();
+      hideTripSheet();
+      P.query = '';
+      renderPicker();
+      byId('pickBackdrop').classList.add('open');
+      byId('pickSheet').classList.add('open');
+      byId('pickBody').parentElement.scrollTop = 0;
+      updateFab();
+    }
+    function closePicker() {
+      byId('pickBackdrop').classList.remove('open');
+      byId('pickSheet').classList.remove('open');
+      updateFab();
+    }
+
+    function requestGps() {
+      P.otherType = 'gps';
+      P.otherStopId = null;
+      P.otherPlaceId = null;
+      P.err = '';
+      P.gps = null;
+      if (!navigator.geolocation) {
+        P.gpsStatus = 'fail';
+        P.otherType = 'stop';
+        return renderPickLists();
+      }
+      P.gpsStatus = 'loading';
+      renderPickLists();
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          P.gps = [pos.coords.latitude, pos.coords.longitude];
+          P.gpsStatus = 'ok';
+          renderPickLists();
+        },
+        () => {
+          P.gps = null;
+          P.gpsStatus = 'fail';
+          P.otherType = 'stop';
+          renderPickLists();
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+      );
+    }
+
+    function submitTrip() {
+      if (!canGo()) return;
+      const gate = D.stops.find((s) => s.id === P.gateId);
+      const gateEnd = { type: 'stop', stopId: gate.id, lat: gate.lat, lng: gate.lng, label: stopLabel(gate) };
+      let otherEnd;
+      if (P.otherType === 'gps') {
+        otherEnd = { type: 'gps', stopId: null, lat: P.gps[0], lng: P.gps[1], label: 'موقعیت فعلی من' };
+      } else if (P.otherType === 'place') {
+        const q = D.places.find((x) => x.id === P.otherPlaceId);
+        if (!q) return;
+        otherEnd = { type: 'place', placeId: q.id, stopId: null, lat: q.lat, lng: q.lng, label: q.name };
+      } else {
+        const st = D.stops.find((x) => x.id === P.otherStopId);
+        if (!st) return;
+        otherEnd = { type: 'stop', stopId: st.id, lat: st.lat, lng: st.lng, label: stopLabel(st) };
+      }
+      if (distM([gateEnd.lat, gateEnd.lng], [otherEnd.lat, otherEnd.lng]) < 15) {
+        P.err = 'مبدأ و مقصد تقریباً در یک نقطه‌اند. یک مکان دیگر انتخاب کنید.';
+        return renderPickLists();
+      }
+      P.err = '';
+      tripRequest = (mode === 'to')
+        ? { mode: mode, origin: otherEnd, destination: gateEnd }
+        : { mode: mode, origin: gateEnd, destination: otherEnd };
+      try { tripPlan = planTrip(tripRequest); } catch (err) { tripPlan = null; }
+      tripPeek = false;
+      paintTripBtn();
+      closePicker();
+      activatePlan(true);
+    }
+
+    // ---------- Plan on the map ----------
+    const planLayer = L.layerGroup().addTo(map);
+    let planBounds = null;
+
+    function subPath(track, d1, d2) {
+      const lo = Math.min(d1, d2), hi = Math.max(d1, d2);
+      const out = [pointAt(track, lo)];
+      for (let i = 0; i < track.cum.length; i++) {
+        if (track.cum[i] > lo + 0.5 && track.cum[i] < hi - 0.5) out.push(track.pts[i]);
+      }
+      out.push(pointAt(track, hi));
+      if (d1 > d2) out.reverse();
+      return out;
+    }
+
+    function stopDist(track, stopId) {
+      const x = track.stops.find((q) => q.stop.id === stopId);
+      return x ? x.d : null;
+    }
+
+    function planPinIcon(text, color) {
+      return L.divIcon({
+        className: '',
+        html: '<div class="plan-pin-wrap"><div class="plan-pin" style="background:' + esc(color) + ';--pin:' + esc(color) + '">' + esc(text) + '</div></div>',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+    }
+
+    function clearPlanMap() {
+      planLayer.clearLayers();
+      planBounds = null;
+    }
+
+    function drawPlan(pl) {
+      clearPlanMap();
+      if (!pl) return;
+      const all = [];
+      const pins = [];
+      function addPin(pt0, kind, color) {
+        const near = pins.find((q) => distM([q.lat, q.lng], [pt0.lat, pt0.lng]) < 15);
+        if (near) { near.kinds.push(kind); if (kind === 'end') near.color = '#ef4444'; else if (kind !== 'origin') near.color = near.color === '#ef4444' ? near.color : color; return; }
+        pins.push({ lat: pt0.lat, lng: pt0.lng, kinds: [kind], color: color });
+      }
+      const PIN_TEXT = { origin: 'مبدأ', board: 'سوار', alight: 'پیاده', end: 'مقصد' };
+
+      addPin(pl.legs[0].from, 'origin', '#2563eb');
+
+      pl.legs.forEach((l) => {
+        if (l.type === 'walk') {
+          if (l.meters < 15) return;
+          const a = [l.from.lat, l.from.lng], b = [l.to.lat, l.to.lng];
+          L.polyline([a, b], { color: '#334155', weight: 5, opacity: 0.9, dashArray: '6, 8', lineCap: 'round' }).addTo(planLayer);
+          all.push(a, b);
+        } else if (l.type === 'ride') {
+          const route = D.routes.find((r) => r.id === l.routeId);
+          const track = route ? getTrack(route) : null;
+          let seg = null;
+          if (track) {
+            const d1 = stopDist(track, l.from.stopId), d2 = stopDist(track, l.to.stopId);
+            if (d1 != null && d2 != null) seg = subPath(track, d1, d2);
+          }
+          if (!seg) seg = [[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]];
+          L.polyline(seg, { color: '#ffffff', weight: 13, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(planLayer);
+          L.polyline(seg, { color: l.color, weight: 8, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(planLayer);
+          seg.forEach((q) => all.push(q));
+          addPin(l.from, 'board', l.color);
+          addPin(l.to, 'alight', l.color);
+        }
+      });
+
+      addPin(pl.legs[pl.legs.length - 1].to, 'end', '#ef4444');
+
+      pins.forEach((q) => {
+        const order = ['origin', 'alight', 'board', 'end'];
+        const text = order.filter((k) => q.kinds.indexOf(k) >= 0).map((k) => PIN_TEXT[k]).join(' · ');
+        L.marker([q.lat, q.lng], { icon: planPinIcon(text, q.color), zIndexOffset: 700, interactive: false }).addTo(planLayer);
+        all.push([q.lat, q.lng]);
+      });
+
+      if (all.length) planBounds = L.latLngBounds(all);
+    }
+
+    function fitPlan() {
+      if (!planBounds || !planBounds.isValid()) return;
+      map.invalidateSize();
+      const ts = byId('tripSheet');
+      const sheetOpen = ts.classList.contains('open');
+      const bottom = sheetOpen ? ts.offsetHeight + 24 : 90;
+      map.fitBounds(planBounds, { paddingTopLeft: [28, headerH() + 36], paddingBottomRight: [28, bottom + 20], maxZoom: 17 });
+    }
+
+    // ---------- Itinerary sheet (Expanded + Minimized Peek) ----------
+    const clockFmt = (function () {
+      try { return new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+      catch (err) { return null; }
+    })();
+    function clock(d) {
+      if (clockFmt) return clockFmt.format(d);
+      return toFa(('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2));
+    }
+
+    function buildPlaces(pl) {
+      const places = [];
+      let cur = { label: pl.legs[0].from.label, origin: true };
+      pl.legs.forEach((l) => {
+        if (l.type === 'walk') {
+          if (l.meters >= 15) { cur.seg = l; places.push(cur); cur = { label: l.to.label }; }
+        } else if (l.type === 'wait') {
+          cur.board = l;
+        } else if (l.type === 'ride') {
+          cur.seg = l; places.push(cur); cur = { label: l.to.label, alight: l };
+        }
+      });
+      cur.end = true;
+      places.push(cur);
+      return places;
+    }
+
+    function occHtml(o) {
+      const occ = OCC[o] || OCC.available;
+      const bars = [1, 2, 3].map((n) =>
+        '<span style="display:inline-block;width:14px;height:6px;border-radius:3px;margin-left:3px;background:' + (n <= occ.bars ? occ.color : '#e2e8f0') + '"></span>').join('');
+      return '<span class="inline-flex items-center gap-1 text-sm" style="color:' + occ.color + '">' + bars + esc(occ.label) + '</span>';
+    }
+
+    function placeHtml(p, last) {
+      const seg = p.seg;
+      let dotIcon = '', dotStyle = '';
+      if (p.end) { dotIcon = '📍'; dotStyle = 'border-color:#ef4444'; }
+      else if (p.board) { dotIcon = '🚌'; dotStyle = 'border-color:' + esc(p.board.color) + ';background:' + esc(p.board.color) + '22'; }
+      else if (p.alight) { dotIcon = '🚏'; dotStyle = 'border-color:' + esc(p.alight.color); }
+      else if (p.origin) { dotIcon = ''; dotStyle = 'border-color:#bfdbfe;background:#2563eb'; }
+
+      let cap;
+      if (p.end && p.alight) cap = 'پیاده شدن · مقصد';
+      else if (p.end) cap = 'مقصد';
+      else if (p.alight && p.board) cap = 'پیاده شدن و تعویض اتوبوس';
+      else if (p.alight) cap = 'پیاده شدن';
+      else if (p.board && !p.origin) cap = 'سوار شدن';
+      else if (p.origin) cap = p.board ? 'مبدأ · سوار شدن' : 'مبدأ';
+      else cap = '';
+      const isStop = !p.origin && !p.end && (p.board || p.alight);
+      const title = (isStop ? 'ایستگاه ' : '') + p.label;
+
+      let h = '<div class="text-xs font-medium text-slate-500">' + esc(cap) + '</div>' +
+              '<div class="text-base font-bold leading-7 text-slate-800">' + esc(title) + '</div>';
+
+      if (p.board) {
+        const b = p.board;
+        const stt = STATUS[b.status] || STATUS.active;
+        h += '<div class="mt-2 rounded-2xl bg-slate-50 px-3 py-2.5">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-bold text-white" style="background:' + esc(b.color) + '">🚌 ' + esc(toFa(b.busNumber)) + '</span>' +
+            '<span class="text-sm font-medium text-slate-700">' + (b.minutes < 1 ? 'اتوبوس در حال رسیدن است' : 'انتظار ' + fmtMin(b.minutes)) + '</span>' +
+            (b.status !== 'active' ? '<span class="rounded-full px-2 py-0.5 text-xs font-medium" style="background:' + stt.bg + ';color:' + stt.fg + '">' + stt.label + '</span>' : '') +
+          '</div>' +
+          '<div class="mt-1.5">' + occHtml(b.occupancy) + '</div>' +
+        '</div>';
+      }
+
+      if (seg && seg.type === 'walk') {
+        h += '<div class="mt-2 flex items-center gap-2 text-sm text-slate-600"><span class="text-base">🚶</span>پیاده‌روی ' +
+          toFa(seg.meters) + ' متر · ' + fmtMin(seg.minutes) + '</div>';
+      } else if (seg && seg.type === 'ride') {
+        const items = seg.between.map((x) =>
+          '<li class="flex items-center gap-2 py-1 text-sm text-slate-600"><span class="h-2 w-2 shrink-0 rounded-full" style="background:' + esc(seg.color) + '"></span>' + esc(x.label) + '</li>').join('');
+        h += '<details class="mt-2 rounded-2xl border border-slate-200 bg-white px-3">' +
+          '<summary class="flex items-center gap-2 text-sm font-bold text-slate-700">' +
+            '<span class="text-base">🚌</span><span class="flex-1">' + toFa(seg.stopCount) + ' ایستگاه · ' + fmtMin(seg.minutes) + '</span>' +
+            '<span class="chev text-slate-400">‹</span>' +
+          '</summary>' +
+          '<ul class="pb-2">' +
+            (items || '<li class="py-1 text-sm text-slate-500">بدون ایستگاه میانی</li>') +
+            '<li class="flex items-center gap-2 py-1 text-sm font-bold text-slate-800"><span class="h-2 w-2 shrink-0 rounded-full border-2" style="border-color:' + esc(seg.color) + '"></span>' + esc(seg.to.label) + '</li>' +
+          '</ul>' +
+        '</details>';
+      }
+
+      let line = '';
+      if (!last) {
+        if (seg && seg.type === 'ride') line = '<div class="tl-line" style="border-right-color:' + esc(seg.color) + '"></div>';
+        else line = '<div class="tl-line dash"></div>';
+      }
+      return '<div class="tl-row">' +
+        '<div class="tl-rail"><div class="tl-dot" style="' + dotStyle + '">' + dotIcon + '</div>' + line + '</div>' +
+        '<div class="tl-body">' + h + '</div>' +
+      '</div>';
+    }
+
+    function tripChipsHtml(pl) {
+      const chips = [];
+      pl.legs.forEach((l) => {
+        if (l.type === 'walk' && l.meters >= 15) chips.push('<span class="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-600">🚶 ' + toFa(l.minutes) + '</span>');
+        if (l.type === 'ride') chips.push('<span class="rounded-full px-2.5 py-1 text-xs font-bold text-white" style="background:' + esc(l.color) + '">🚌 ' + esc(toFa(l.busNumber)) + ' · ' + toFa(l.minutes) + '</span>');
+      });
+      return chips.join('<span class="text-slate-400">›</span>');
+    }
+
+    function tripHtml(pl, req) {
+      const chipsHtml = tripChipsHtml(pl);
+
+      if (tripPeek) {
+        return '' +
+          '<div class="trip-drag">' +
+            '<div class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-slate-300"></div>' +
+            '<div class="flex items-center gap-2">' +
+              '<div class="min-w-0 flex-1" data-act="expand" style="cursor:pointer">' +
+                '<div class="flex flex-wrap items-center gap-2">' +
+                  '<span class="text-xl font-bold text-slate-800">' + fmtMin(pl.totalMin) + '</span>' +
+                  '<div class="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5">' + chipsHtml + '</div>' +
+                '</div>' +
+                '<div class="mt-0.5 truncate text-sm text-slate-600">' + esc(req.origin.label) + ' ← ' + esc(req.destination.label) + '</div>' +
+              '</div>' +
+              '<button data-act="expand" class="shrink-0 rounded-xl bg-blue-50 px-3 py-2.5 text-sm font-bold text-blue-700" style="min-height:44px">جزئیات ▴</button>' +
+              '<button data-act="close" aria-label="بستن برنامه سفر" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      let note = '';
+      if (pl.kind === 'walk' && pl.totalMin > 60) {
+        note = 'فاصله زیاد است و مبدأ یا مقصد از ایستگاه‌ها دور است؛ این مسیر برای پیاده‌روی مناسب نیست.';
+      } else if (pl.reason === 'walk-better') {
+        note = 'پیاده‌روی سریع‌تر از اتوبوس است' + (pl.alt ? ' (با اتوبوس: ' + fmtMin(pl.alt.totalMin) + ').' : '.');
+      } else if (pl.reason === 'no-bus') {
+        note = 'اتوبوس فعالی پیدا نشد؛ فقط مسیر پیاده‌روی نمایش داده شد.';
+      } else if (pl.reason === 'no-route') {
+        note = 'مسیر اتوبوس مناسبی بین این دو نقطه پیدا نشد؛ فقط مسیر پیاده‌روی نمایش داده شد.';
+      } else if (pl.transfers > 0) {
+        note = 'این مسیر ' + toFa(pl.transfers) + ' تعویض اتوبوس دارد.';
+      }
+
+      const places = buildPlaces(pl);
+      const timeline = places.map((p, i) => placeHtml(p, i === places.length - 1)).join('');
+
+      return '' +
+        '<div class="trip-drag shrink-0">' +
+          '<div class="mx-auto mb-1.5 h-1.5 w-10 rounded-full bg-slate-300"></div>' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-2">' +
+              '<h2 class="text-lg font-bold text-slate-800">مسیر پیشنهادی</h2>' +
+              (pl.simulated ? '<span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">داده آزمایشی</span>' : '') +
+            '</div>' +
+            '<div class="flex items-center gap-1.5">' +
+              '<button data-act="peek" aria-label="مشاهده نقشه" class="flex h-11 items-center gap-1 rounded-full bg-slate-100 px-3 text-sm font-bold text-slate-700">نقشه ▾</button>' +
+              '<button data-act="close" aria-label="بستن برنامه سفر" class="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="mt-1.5 rounded-2xl bg-slate-50 px-4 py-3">' +
+            '<div class="flex items-end justify-between gap-3">' +
+              '<div>' +
+                '<div class="text-3xl font-bold leading-tight text-slate-800">' + fmtMin(pl.totalMin) + '</div>' +
+                '<div class="text-sm text-slate-500">حرکت ' + clock(pl.departure) + ' · رسیدن ' + clock(pl.arrival) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="mt-2 flex flex-wrap items-center gap-1.5">' + chipsHtml + '</div>' +
+            '<div class="mt-2 truncate text-sm font-medium text-slate-700">' + esc(req.origin.label) + ' ← ' + esc(req.destination.label) + '</div>' +
+          '</div>' +
+        '</div>' +
+
+        (note ? '<div class="mt-2 shrink-0 rounded-xl bg-amber-50 px-3 py-2 text-sm leading-7 text-amber-800">' + esc(note) + '</div>' : '') +
+
+        '<div id="tripScroll" class="trip-scroll"><div class="pt-2">' + timeline + '</div></div>' +
+
+        '<div class="mt-3 grid shrink-0 grid-cols-2 gap-2">' +
+          '<button data-act="change" class="rounded-2xl bg-slate-100 text-base font-bold text-slate-700" style="min-height:48px">تغییر مبدأ و مقصد</button>' +
+          '<button data-act="refresh" class="rounded-2xl bg-blue-50 text-base font-bold text-blue-700" style="min-height:48px">↻ به‌روزرسانی</button>' +
+        '</div>' +
+        '<button data-act="close" class="mt-2 w-full shrink-0 rounded-2xl bg-slate-800 text-base font-bold text-white" style="min-height:48px">بستن برنامه سفر</button>';
+    }
+
+    function renderTrip() {
+      if (!tripPlan || !tripRequest) return;
+      byId('tripSheet').classList.toggle('peek', tripPeek);
+      byId('tripBody').innerHTML = tripHtml(tripPlan, tripRequest);
+    }
+
+    function setTripPeek(on, fit) {
+      if (!tripPlan || !tripRequest) return;
+      tripPeek = !!on;
+      renderTrip();
+      updateFab();
+      if (fit !== false) requestAnimationFrame(fitPlan);
+    }
+
+    function activatePlan(fit) {
+      planRouteIds = [];
+      refreshRoutes();
+      drawPlan(tripPlan);
+      openTripSheet();
+      if (fit) requestAnimationFrame(fitPlan);
+    }
+
+    function openTripSheet() {
+      if (!tripPlan || !tripRequest) return;
+      closeSheet();
+      closePicker();
+      renderTrip();
+      byId('tripSheet').classList.add('open');
+      updateFab();
+    }
+    function hideTripSheet() {
+      byId('tripSheet').classList.remove('open');
+      updateFab();
+    }
+    function closeTrip() {
+      tripRequest = null;
+      tripPlan = null;
+      tripPeek = false;
+      planRouteIds = [];
+      clearPlanMap();
+      const ts = byId('tripSheet');
+      ts.classList.remove('open', 'peek');
+      ts.style.transform = '';
+      ts.style.transition = '';
+      refreshRoutes();
+      paintTripBtn();
+      updateFab();
+    }
+    function refreshTrip() {
+      if (!tripRequest) return;
+      try { tripPlan = planTrip(tripRequest); } catch (err) { return; }
+      activatePlan(false);
+    }
+
+    // Touch / swipe gesture on #tripSheet to pull down (peek) or pull up (expand)
+    (function () {
+      const ts = byId('tripSheet');
+      let dragging = false, startY = 0, lastDy = 0, fromScroll = false, startTime = 0;
+
+      ts.addEventListener('touchstart', (ev) => {
+        if (ev.touches.length !== 1 || !ts.classList.contains('open')) return;
+        if (ev.target.closest('button')) return;
+        const onDragHandle = !!ev.target.closest('.trip-drag');
+        const sc = byId('tripScroll');
+        if (!tripPeek && !onDragHandle) {
+          if (!sc || sc.scrollTop > 2) return;
+          fromScroll = true;
+        } else {
+          fromScroll = false;
+        }
+        startY = ev.touches[0].clientY;
+        lastDy = 0;
+        startTime = Date.now();
+        dragging = true;
+      }, { passive: true });
+
+      ts.addEventListener('touchmove', (ev) => {
+        if (!dragging || ev.touches.length !== 1) return;
+        const dy = ev.touches[0].clientY - startY;
+        if (fromScroll && dy <= 0) {
+          dragging = false;
+          ts.style.transform = '';
+          ts.style.transition = '';
+          return;
+        }
+        if (!tripPeek && dy < 0) return;
+        if (tripPeek && dy > 25) return;
+        if (ev.cancelable) ev.preventDefault();
+        lastDy = dy;
+        ts.style.transition = 'none';
+        const clamped = tripPeek ? Math.max(-140, Math.min(20, dy)) : Math.max(0, dy);
+        ts.style.transform = 'translateY(' + clamped + 'px)';
+      }, { passive: false });
+
+      function endDrag() {
+        if (!dragging) return;
+        dragging = false;
+        ts.style.transition = '';
+        ts.style.transform = '';
+        const fast = (Date.now() - startTime) < 260;
+        if (!tripPeek && (lastDy > 65 || (fast && lastDy > 28))) {
+          setTripPeek(true);
+        } else if (tripPeek && (lastDy < -35 || (fast && lastDy < -18))) {
+          setTripPeek(false);
+        }
+      }
+      ts.addEventListener('touchend', endDrag, { passive: true });
+      ts.addEventListener('touchcancel', endDrag, { passive: true });
+    })();
+
+    byId('tripBody').addEventListener('click', (ev) => {
+      const t = ev.target.closest('[data-act]');
+      if (!t) return;
+      if (t.dataset.act === 'close') return closeTrip();
+      if (t.dataset.act === 'peek') return setTripPeek(true);
+      if (t.dataset.act === 'expand') return setTripPeek(false);
+      if (t.dataset.act === 'change') return openPicker();
+      if (t.dataset.act === 'refresh') return refreshTrip();
+    });
+
+    byId('tripBtn').addEventListener('click', () => {
+      if (tripPlan) {
+        tripPeek = false;
+        openTripSheet();
+        requestAnimationFrame(fitPlan);
+      } else {
+        openPicker();
+      }
+    });
+    byId('pickBackdrop').addEventListener('click', closePicker);
+
+    byId('pickBody').addEventListener('input', (ev) => {
+      if (ev.target && ev.target.id === 'pickSearch') {
+        P.query = ev.target.value;
+        renderPickLists();
+      }
+    });
+
+    byId('pickBody').addEventListener('click', (ev) => {
+      const t = ev.target.closest('button');
+      if (!t || t.disabled) return;
+      if (t.dataset.act !== 'go') P.err = '';
+      if (t.dataset.act === 'close') return closePicker();
+      if (t.dataset.act === 'go') return submitTrip();
+      if (t.dataset.act === 'clear-q') {
+        P.query = '';
+        const inp = byId('pickSearch');
+        if (inp) { inp.value = ''; inp.focus(); }
+        return renderPickLists();
+      }
+      if (t.dataset.gps) return requestGps();
+      if (t.dataset.gate) {
+        P.gateId = Number(t.dataset.gate);
+        return renderPickLists();
+      }
+      if (t.dataset.place) {
+        P.otherType = 'place';
+        P.otherPlaceId = Number(t.dataset.place);
+        P.otherStopId = null;
+        if (P.gpsStatus !== 'fail') P.gpsStatus = 'idle';
+        return renderPickLists();
+      }
+      if (t.dataset.stop) {
+        P.otherType = 'stop';
+        P.otherPlaceId = null;
+        P.otherStopId = Number(t.dataset.stop);
+        if (P.gpsStatus !== 'fail') P.gpsStatus = 'idle';
+        return renderPickLists();
+      }
+    });
+
+    paintTripBtn();
+
+    // ---------- Fit view / notices ----------
+    function headerH() {
+      const h = document.querySelector('.header-wrap');
+      return h ? h.offsetHeight : 160;
+    }
+    function updateFab() {
+      const ts = byId('tripSheet');
+      const tripExpanded = ts.classList.contains('open') && !ts.classList.contains('peek');
+      const isPeek = ts.classList.contains('open') && ts.classList.contains('peek');
+      const busy = document.getElementById('sheet').classList.contains('open') ||
+                   byId('pickSheet').classList.contains('open') ||
+                   tripExpanded;
+      const fab = byId('fitBtn');
+      fab.classList.toggle('hide', busy);
+      fab.classList.toggle('above-peek', isPeek);
+    }
+    function fitAll() {
+      map.invalidateSize();
+      if (bounds.isValid() && (D.stops.length || D.routes.length)) {
+        map.fitBounds(bounds, { paddingTopLeft: [24, headerH() + 16], paddingBottomRight: [24, 90], maxZoom: 16, animate: false });
+      } else {
+        map.setView([uni.lat, uni.lng], 15);
+      }
+    }
+    byId('fitBtn').addEventListener('click', () => { if (tripPlan) fitPlan(); else fitAll(); });
+    fitAll();
+    window.addEventListener('load', fitAll);
+    window.addEventListener('resize', () => map.invalidateSize());
+    window.addEventListener('orientationchange', () => setTimeout(fitAll, 300));
 
     if (!dataOk) {
       showNotice('فایل data.js پیدا نشد. فایل را کنار index.html بگذارید و صفحه را دوباره باز کنید.');

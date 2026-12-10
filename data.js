@@ -77,3 +77,15 @@ const buses = [
     status: "active"
   }
 ];
+
+// Optional: saved places / landmarks (dorms, faculties, library ...).
+// icon is optional (default 📍). Edit or delete the sample below from the editor.
+const places = [
+  {
+    id: 1,
+    name: "کتابخانه دانشگاه (نمونه)",
+    icon: "📚",
+    lat: 30.2437,
+    lng: 57.0771
+  }
+];

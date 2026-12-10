@@ -46,10 +46,11 @@
     </div>
 
     <!-- Tabs -->
-    <div class="grid grid-cols-3 gap-2 px-4 pb-3">
+    <div class="grid grid-cols-4 gap-1.5 px-3 pb-3">
       <button data-tab="stops" class="rounded-xl py-2 text-base font-bold"></button>
       <button data-tab="routes" class="rounded-xl py-2 text-base font-bold"></button>
       <button data-tab="buses" class="rounded-xl py-2 text-base font-bold"></button>
+      <button data-tab="places" class="rounded-xl py-2 text-base font-bold"></button>
     </div>
   </header>
 
@@ -97,8 +98,8 @@
     // ---------- Safe loading of data.js ----------
     const dataLoaded = (typeof stops !== 'undefined' && typeof routes !== 'undefined' && typeof buses !== 'undefined');
     const baseData = dataLoaded
-      ? { stops: stops, routes: routes, buses: buses }
-      : { stops: [], routes: [], buses: [] };
+      ? { stops: stops, routes: routes, buses: buses, places: (typeof places !== 'undefined' && Array.isArray(places)) ? places : [] }
+      : { stops: [], routes: [], buses: [], places: [] };
     const uni = (typeof university !== 'undefined')
       ? university
       : { name: "دانشگاه آزاد کرمان", lat: 30.28, lng: 57.05 };
@@ -129,7 +130,7 @@
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
         const p = JSON.parse(saved);
-        data = { stops: p.stops || [], routes: p.routes || [], buses: p.buses || [] };
+        data = { stops: p.stops || [], routes: p.routes || [], buses: p.buses || [], places: p.places || (baseData.places || []) };
       } else {
         const oldStops = localStorage.getItem(OLD_STOPS_KEY);
         if (oldStops) data.stops = JSON.parse(oldStops);
@@ -186,15 +187,16 @@
     const TAB_INFO = {
       stops:  { label: 'ایستگاه‌ها', add: '+ ایستگاه جدید', empty: 'هنوز ایستگاهی ثبت نشده.<br>با دکمه «ایستگاه جدید» شروع کنید.' },
       routes: { label: 'مسیرها',     add: '+ مسیر جدید',   empty: 'هنوز مسیری ثبت نشده.<br>ابتدا ایستگاه‌ها را بسازید، سپس مسیر اضافه کنید.' },
-      buses:  { label: 'اتوبوس‌ها',  add: '+ اتوبوس جدید', empty: 'هنوز اتوبوسی ثبت نشده.<br>ابتدا یک مسیر بسازید، سپس اتوبوس اضافه کنید.' }
+      buses:  { label: 'اتوبوس‌ها',  add: '+ اتوبوس جدید', empty: 'هنوز اتوبوسی ثبت نشده.<br>ابتدا یک مسیر بسازید، سپس اتوبوس اضافه کنید.' },
+      places: { label: 'مکان‌ها',    add: '+ مکان جدید',   empty: 'هنوز مکانی ثبت نشده.<br>مکان‌هایی مثل خوابگاه، دانشکده یا کتابخانه را اضافه کنید.' }
     };
 
     function renderTabs() {
       document.querySelectorAll('[data-tab]').forEach((b) => {
         const k = b.dataset.tab;
-        const n = data[k].length;
+        const n = (data[k] || []).length;
         b.textContent = TAB_INFO[k].label + (n ? ' (' + toFa(n) + ')' : '');
-        b.className = 'rounded-xl py-2 text-base font-bold ' +
+        b.className = 'rounded-xl px-1 py-2 text-sm font-bold leading-5 ' +
           (k === tab ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600');
       });
     }
@@ -236,6 +238,18 @@
             </div>
             ${cardButtons('route', r.id)}
           </div>`).join('');
+      } else if (tab === 'places') {
+        html = data.places.map((q) => `
+          <div class="rounded-2xl bg-white p-4 shadow-sm">
+            <div class="flex items-start gap-3">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg">${esc(q.icon || '📍')}</div>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-lg font-bold">${esc(q.name)}</div>
+                <div dir="ltr" class="text-right text-sm text-slate-500">${q.lat}, ${q.lng}</div>
+              </div>
+            </div>
+            ${cardButtons('place', q.id)}
+          </div>`).join('');
       } else {
         html = data.buses.map((b) => {
           const r = routeById(b.routeId);
@@ -258,7 +272,7 @@
         }).join('');
       }
       $('list').innerHTML = html;
-      const empty = data[tab].length === 0;
+      const empty = (data[tab] || []).length === 0;
       $('emptyState').classList.toggle('hidden', !empty);
       $('emptyState').innerHTML = TAB_INFO[tab].empty;
     }
@@ -294,6 +308,69 @@
         <button data-act="save" class="rounded-2xl bg-blue-600 py-3 text-lg font-bold text-white active:bg-blue-700">ذخیره</button>
       </div>`;
     const LABEL = 'mb-1 mt-4 block text-base font-medium';
+    const GPS_BTN = `<button data-act="fill-gps" class="mt-3 w-full rounded-2xl bg-blue-50 py-3 text-base font-bold text-blue-700 active:bg-blue-100">📡 گرفتن موقعیت فعلی من</button>`;
+    const PLACE_ICONS = [
+      ['🏫', 'دانشکده'], ['🏠', 'خوابگاه'], ['📚', 'کتابخانه'], ['🍽', 'سلف / رستوران'],
+      ['🏥', 'درمانگاه'], ['⚽', 'ورزشگاه'], ['🕌', 'نمازخانه'], ['📍', 'سایر']
+    ];
+
+    function fillGps() {
+      if (!navigator.geolocation) return formError('مرورگر شما از موقعیت‌یابی پشتیبانی نمی‌کند.');
+      toast('در حال پیدا کردن موقعیت…');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          $('fLat').value = Number(pos.coords.latitude.toFixed(6));
+          $('fLng').value = Number(pos.coords.longitude.toFixed(6));
+          $('fErr').classList.add('hidden');
+          toast('موقعیت وارد شد');
+        },
+        () => formError('دسترسی به موقعیت ممکن نشد. مختصات را دستی وارد کنید.'),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    // ---------- Place form ----------
+    function openPlaceForm(id) {
+      editingId = id;
+      const q = id == null ? null : data.places.find((x) => x.id === id);
+      const cur = q && q.icon ? q.icon : '📍';
+      const iconOpts = PLACE_ICONS.map((i) => `<option value="${i[0]}" ${i[0] === cur ? 'selected' : ''}>${i[0]} ${i[1]}</option>`).join('');
+      openSheet(`
+        <h3 class="mb-2 text-xl font-bold">${q ? 'ویرایش مکان' : 'مکان جدید'}</h3>
+        <label class="${LABEL}" for="fName">نام مکان</label>
+        <input id="fName" class="field" type="text" autocomplete="off" placeholder="مثلاً خوابگاه دخترانه" value="${q ? esc(q.name) : ''}">
+        <label class="${LABEL}" for="fIcon">نوع مکان</label>
+        <select id="fIcon" class="field">${iconOpts}</select>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="${LABEL}" for="fLat">عرض جغرافیایی</label>
+            <input id="fLat" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="30.243" value="${q ? q.lat : ''}">
+          </div>
+          <div>
+            <label class="${LABEL}" for="fLng">طول جغرافیایی</label>
+            <input id="fLng" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="57.077" value="${q ? q.lng : ''}">
+          </div>
+        </div>
+        ${GPS_BTN}
+        ${FORM_BUTTONS}`);
+    }
+
+    function savePlace() {
+      const name = $('fName').value.trim();
+      const lat = parseNum($('fLat').value);
+      const lng = parseNum($('fLng').value);
+      if (!name) return formError('نام مکان را وارد کنید.');
+      if (isNaN(lat) || lat < -90 || lat > 90) return formError('عرض جغرافیایی باید عددی بین ۹۰- تا ۹۰ باشد.');
+      if (isNaN(lng) || lng < -180 || lng > 180) return formError('طول جغرافیایی باید عددی بین ۱۸۰- تا ۱۸۰ باشد.');
+      const icon = $('fIcon').value || '📍';
+      if (editingId == null) {
+        data.places.push({ id: nextId(data.places), name, icon, lat, lng });
+      } else {
+        const q = data.places.find((x) => x.id === editingId);
+        q.name = name; q.icon = icon; q.lat = lat; q.lng = lng;
+      }
+      return true;
+    }
 
     // ---------- Stop form ----------
     function openStopForm(id) {
@@ -313,6 +390,7 @@
             <input id="fLng" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="57.048" value="${s ? s.lng : ''}">
           </div>
         </div>
+        ${GPS_BTN}
         ${FORM_BUTTONS}`);
     }
 
@@ -506,6 +584,10 @@
         const b = data.buses.find((x) => x.id === id);
         title = 'حذف اتوبوس';
         text = 'اتوبوس شماره «' + b.number + '» حذف شود؟';
+      } else if (kind === 'place') {
+        const q = data.places.find((x) => x.id === id);
+        title = 'حذف مکان';
+        text = 'مکان «' + q.name + '» حذف شود؟';
       } else {
         title = 'بازگشت به data.js';
         text = 'همه تغییرات پیش‌نویس پاک می‌شود و داده‌های فایل data.js دوباره بارگذاری می‌شود.';
@@ -529,6 +611,8 @@
         data.buses = data.buses.filter((b) => b.routeId !== id);
       } else if (kind === 'bus') {
         data.buses = data.buses.filter((x) => x.id !== id);
+      } else if (kind === 'place') {
+        data.places = data.places.filter((x) => x.id !== id);
       } else {
         data = clone(baseData);
         try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(OLD_STOPS_KEY); } catch (e) {}
@@ -562,6 +646,9 @@
         'const routes = ' + fmt(data.routes) + ';',
         '',
         'const buses = ' + fmt(data.buses) + ';',
+        '',
+        '// Optional: saved places / landmarks',
+        'const places = ' + fmt(data.places || []) + ';',
         ''
       ].join('\n');
     }
@@ -603,6 +690,7 @@
     $('addBtn').addEventListener('click', () => {
       if (tab === 'stops') openStopForm(null);
       else if (tab === 'routes') openRouteForm(null);
+      else if (tab === 'places') openPlaceForm(null);
       else openBusForm(null);
     });
 
@@ -613,6 +701,7 @@
         const [kind, id] = ed.dataset.edit.split(':');
         if (kind === 'stop') openStopForm(Number(id));
         else if (kind === 'route') openRouteForm(Number(id));
+        else if (kind === 'place') openPlaceForm(Number(id));
         else openBusForm(Number(id));
       }
       if (del) {
@@ -632,7 +721,7 @@
       if (act === 'confirm-del') return confirmDelete();
 
       if (act === 'save') {
-        const saver = tab === 'stops' ? saveStop : tab === 'routes' ? saveRoute : saveBus;
+        const saver = tab === 'stops' ? saveStop : tab === 'routes' ? saveRoute : tab === 'places' ? savePlace : saveBus;
         if (saver() === true) { saveDraft(); closeSheet(); render(); }
         return;
       }
@@ -652,6 +741,7 @@
         return renderRouteStops();
       }
       if (act === 'path-from-stops') return pathFromStops();
+      if (act === 'fill-gps') return fillGps();
     });
 
     // Color picker keeps formColor in sync
