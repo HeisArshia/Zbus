@@ -89,3 +89,12 @@ const places = [
     lng: 57.0771
   }
 ];
+
+// Live GPS settings (used by driver.html and index.html).
+// apiUrl empty = demo mode only (no live GPS).
+const liveConfig = {
+  apiUrl: "",          // e.g. "https://yourdomain.ir/zbus/api.php"
+  pollMs: 3500,        // how often index.html fetches live positions (ms)
+  staleMs: 60000,      // signal older than this (ms) falls back to demo/offline
+  fallbackToDemo: true // true = keep simulated demo for buses without a live driver
+};

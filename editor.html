@@ -63,6 +63,41 @@
     <div id="list" class="space-y-3"></div>
     <div id="emptyState" class="hidden rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center leading-8 text-slate-500"></div>
 
+    <!-- Live GPS settings -->
+    <section id="liveBox" class="mt-8 rounded-2xl bg-white p-4 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg">📡</div>
+        <div class="min-w-0 flex-1">
+          <h2 class="text-lg font-bold leading-tight">تنظیمات GPS زنده</h2>
+          <p class="text-sm text-slate-500">اتصال به api.php برای نمایش اتوبوس‌های زنده</p>
+        </div>
+      </div>
+
+      <label class="mb-1 mt-4 block text-base font-medium" for="lvUrl">آدرس api.php</label>
+      <input id="lvUrl" class="field" type="text" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://yourdomain.ir/zbus/api.php">
+      <p id="lvUrlHint" class="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm leading-6 text-slate-600"></p>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="mb-1 mt-4 block text-base font-medium" for="lvPoll">دریافت موقعیت (ثانیه)</label>
+          <input id="lvPoll" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="3.5">
+        </div>
+        <div>
+          <label class="mb-1 mt-4 block text-base font-medium" for="lvStale">قدیمی‌شدن سیگنال (ثانیه)</label>
+          <input id="lvStale" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="60">
+        </div>
+      </div>
+      <p class="mt-2 text-sm leading-6 text-slate-500">حداقل دریافت: ۱ ثانیه · حداقل قدیمی‌شدن: ۵ ثانیه. پیشنهاد: قدیمی‌شدن حداقل ۳ برابر زمان دریافت باشد.</p>
+
+      <label class="mt-4 flex items-center gap-3 rounded-2xl bg-slate-50 px-3 py-3" style="min-height:48px">
+        <input id="lvFallback" type="checkbox" class="h-6 w-6 shrink-0">
+        <span class="text-base leading-7">اگر راننده زنده نبود، اتوبوس آزمایشی نمایش داده شود</span>
+      </label>
+
+      <button id="lvTestBtn" class="mt-4 w-full rounded-2xl bg-emerald-50 py-3 text-base font-bold text-emerald-700 active:bg-emerald-100" style="min-height:48px">🔌 تست اتصال به api.php</button>
+      <p id="lvTestOut" class="mt-2 hidden rounded-xl px-3 py-2 text-sm leading-6"></p>
+    </section>
+
     <p class="mt-8 text-sm leading-7 text-slate-500">
       تغییرات به‌صورت پیش‌نویس در همین مرورگر نگه‌داری می‌شود. وقتی کارتان تمام شد،
       «دانلود data.js» را بزنید و فایل قدیمی را با فایل جدید عوض کنید.
@@ -97,9 +132,23 @@
   <script>
     // ---------- Safe loading of data.js ----------
     const dataLoaded = (typeof stops !== 'undefined' && typeof routes !== 'undefined' && typeof buses !== 'undefined');
+    // Live GPS settings (liveConfig in data.js) - always normalized so nothing is ever lost
+    const LIVE_DEFAULTS = { apiUrl: '', pollMs: 3500, staleMs: 60000, fallbackToDemo: true };
+    function normLive(o) {
+      const x = (o && typeof o === 'object') ? o : {};
+      const num = (v, d, min) => { const n = Number(v); return (isFinite(n) && n >= min) ? Math.round(n) : d; };
+      return {
+        apiUrl: typeof x.apiUrl === 'string' ? x.apiUrl.trim() : LIVE_DEFAULTS.apiUrl,
+        pollMs: num(x.pollMs, LIVE_DEFAULTS.pollMs, 1000),
+        staleMs: num(x.staleMs, LIVE_DEFAULTS.staleMs, 5000),
+        fallbackToDemo: x.fallbackToDemo === false ? false : true
+      };
+    }
+    const baseLive = normLive(typeof liveConfig !== 'undefined' ? liveConfig : null);
+
     const baseData = dataLoaded
-      ? { stops: stops, routes: routes, buses: buses, places: (typeof places !== 'undefined' && Array.isArray(places)) ? places : [] }
-      : { stops: [], routes: [], buses: [], places: [] };
+      ? { stops: stops, routes: routes, buses: buses, places: (typeof places !== 'undefined' && Array.isArray(places)) ? places : [], live: baseLive }
+      : { stops: [], routes: [], buses: [], places: [], live: baseLive };
     const uni = (typeof university !== 'undefined')
       ? university
       : { name: "دانشگاه آزاد کرمان", lat: 30.28, lng: 57.05 };
@@ -130,7 +179,7 @@
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
         const p = JSON.parse(saved);
-        data = { stops: p.stops || [], routes: p.routes || [], buses: p.buses || [], places: p.places || (baseData.places || []) };
+        data = { stops: p.stops || [], routes: p.routes || [], buses: p.buses || [], places: p.places || (baseData.places || []), live: normLive(p.live || baseData.live) };
       } else {
         const oldStops = localStorage.getItem(OLD_STOPS_KEY);
         if (oldStops) data.stops = JSON.parse(oldStops);
@@ -282,6 +331,96 @@
       $('secTitle').textContent = TAB_INFO[tab].label;
       $('addBtn').textContent = TAB_INFO[tab].add;
       renderList();
+      renderLiveSettings();
+    }
+
+    // ---------- Live GPS settings ----------
+    function setHint(el, cls, text) {
+      el.className = 'mt-2 rounded-xl px-3 py-2 text-sm leading-6 ' + cls;
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+    function updateUrlHint() {
+      const v = $('lvUrl').value.trim();
+      const h = $('lvUrlHint');
+      if (!v) setHint(h, 'bg-slate-50 text-slate-600', 'خالی = حالت آزمایشی (بدون GPS زنده).');
+      else if (!/^https?:\/\//i.test(v)) setHint(h, 'bg-red-50 text-red-700', 'آدرس باید با https:// شروع شود.');
+      else if (/^http:\/\//i.test(v)) setHint(h, 'bg-amber-50 text-amber-800', 'روی موبایل، GPS فقط روی HTTPS کار می‌کند. اگر می‌توانید از https:// استفاده کنید.');
+      else if (!/\.php(\?.*)?$/i.test(v)) setHint(h, 'bg-amber-50 text-amber-800', 'آدرس معمولاً به api.php ختم می‌شود. مطمئن شوید درست است.');
+      else setHint(h, 'bg-emerald-50 text-emerald-700', 'آدرس معتبر به نظر می‌رسد. برای مطمئن شدن، «تست اتصال» را بزنید.');
+    }
+    function renderLiveSettings() {
+      const L = data.live = normLive(data.live);
+      $('lvUrl').value = L.apiUrl;
+      $('lvPoll').value = L.pollMs / 1000;
+      $('lvStale').value = L.staleMs / 1000;
+      $('lvFallback').checked = L.fallbackToDemo;
+      updateUrlHint();
+    }
+    function bindLiveSettings() {
+      $('lvUrl').addEventListener('input', () => {
+        data.live.apiUrl = $('lvUrl').value.trim();
+        saveDraft();
+        updateUrlHint();
+      });
+      $('lvPoll').addEventListener('change', () => {
+        const sec = parseNum($('lvPoll').value);
+        if (isNaN(sec) || sec < 1 || sec > 600) {
+          $('lvPoll').value = data.live.pollMs / 1000;
+          return toast('زمان دریافت باید بین ۱ تا ۶۰۰ ثانیه باشد');
+        }
+        data.live.pollMs = Math.round(sec * 1000);
+        $('lvPoll').value = data.live.pollMs / 1000;
+        saveDraft();
+      });
+      $('lvStale').addEventListener('change', () => {
+        const sec = parseNum($('lvStale').value);
+        if (isNaN(sec) || sec < 5 || sec > 3600) {
+          $('lvStale').value = data.live.staleMs / 1000;
+          return toast('زمان قدیمی‌شدن باید بین ۵ تا ۳۶۰۰ ثانیه باشد');
+        }
+        data.live.staleMs = Math.round(sec * 1000);
+        $('lvStale').value = data.live.staleMs / 1000;
+        saveDraft();
+      });
+      $('lvFallback').addEventListener('change', () => {
+        data.live.fallbackToDemo = $('lvFallback').checked;
+        saveDraft();
+      });
+      $('lvTestBtn').addEventListener('click', testApi);
+    }
+
+    async function testApi() {
+      const url = (data.live.apiUrl || '').trim();
+      const out = $('lvTestOut');
+      const show = (cls, text) => {
+        out.className = 'mt-2 rounded-xl px-3 py-2 text-sm leading-6 ' + cls;
+        out.textContent = text;
+      };
+      if (!url) return show('bg-amber-50 text-amber-800', 'ابتدا آدرس api.php را وارد کنید.');
+      if (!/^https?:\/\//i.test(url)) return show('bg-red-50 text-red-700', 'آدرس باید با https:// شروع شود.');
+      show('bg-slate-50 text-slate-600', 'در حال اتصال…');
+      const t0 = performance.now();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+        const j = await res.json();
+        const ms = Math.round(performance.now() - t0);
+        if (j && j.ok) {
+          const n = Object.keys(j.buses || {}).length;
+          show('bg-emerald-50 text-emerald-700', '✅ اتصال برقرار شد · ' + toFa(n) + ' اتوبوس زنده · ' + toFa(ms) + ' میلی‌ثانیه');
+        } else {
+          show('bg-red-50 text-red-700', '❌ پاسخ سرور درست نبود (ok نیست).');
+        }
+      } catch (e) {
+        const mixed = location.protocol === 'https:' && /^http:\/\//i.test(url);
+        show('bg-red-50 text-red-700', '❌ اتصال ناموفق بود.' + (mixed
+          ? ' این صفحه روی HTTPS است و آدرس HTTP مسدود می‌شود.'
+          : ' آدرس، اینترنت یا وجود فایل api.php را بررسی کنید.'));
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     // ---------- Overlay helpers ----------
@@ -634,6 +773,7 @@
     }
 
     function buildDataJs() {
+      const L = normLive(data.live);
       return [
         'const university = {',
         '  name: ' + JSON.stringify(uni.name) + ',',
@@ -649,6 +789,15 @@
         '',
         '// Optional: saved places / landmarks',
         'const places = ' + fmt(data.places || []) + ';',
+        '',
+        '// Live GPS settings (used by driver.html and index.html).',
+        '// apiUrl empty = demo mode only (no live GPS).',
+        'const liveConfig = {',
+        '  apiUrl: ' + JSON.stringify(L.apiUrl) + ',          // e.g. "https://yourdomain.ir/zbus/api.php"',
+        '  pollMs: ' + L.pollMs + ',        // how often index.html fetches live positions (ms)',
+        '  staleMs: ' + L.staleMs + ',      // signal older than this (ms) falls back to demo/offline',
+        '  fallbackToDemo: ' + (L.fallbackToDemo ? 'true' : 'false') + ' // true = keep simulated demo for buses without a live driver',
+        '};',
         ''
       ].join('\n');
     }
@@ -752,6 +901,7 @@
     $('resetBtn').addEventListener('click', () => openDelete('reset', 0));
     $('dlBtn').addEventListener('click', downloadDataJs);
     $('copyBtn').addEventListener('click', copyDataJs);
+    bindLiveSettings();
 
     render();
   </script>
