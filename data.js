@@ -4,7 +4,6 @@ const university = {
   lng: 57.07753640869764
 };
 
-
 const stops = [
   {
     id: 1,
@@ -78,22 +77,13 @@ const buses = [
   }
 ];
 
-// Optional: saved places / landmarks (dorms, faculties, library ...).
-// icon is optional (default 📍). Edit or delete the sample below from the editor.
-const places = [
-  {
-    id: 1,
-    name: "کتابخانه دانشگاه (نمونه)",
-    icon: "📚",
-    lat: 30.2437,
-    lng: 57.0771
-  }
-];
+// Optional: saved places / landmarks
+const places = [];
 
 // Live GPS settings (used by driver.html and index.html).
 // apiUrl empty = demo mode only (no live GPS).
 const liveConfig = {
-  apiUrl: "",          // e.g. "https://yourdomain.ir/zbus/api.php"
+  apiUrl: "https://zbus-api.onrender.com/api.php",          // e.g. "https://yourdomain.ir/zbus/api.php"
   pollMs: 3500,        // how often index.html fetches live positions (ms)
   staleMs: 60000,      // signal older than this (ms) falls back to demo/offline
   fallbackToDemo: true // true = keep simulated demo for buses without a live driver
