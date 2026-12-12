@@ -4,11 +4,54 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ویرایشگر زی‌بس</title>
+  <meta name="theme-color" content="#0b3d2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="زی‌بس">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f2faf6', 100: '#e6f5ef', 200: '#bfe3d4', 400: '#3bb38f',
+              500: '#259373', 600: '#1d7a5f', 700: '#16634c', 800: '#0f4d3a',
+              900: '#0b3d2e', 950: '#06241a'
+            }
+          }
+        }
+      }
+    };
+  </script>
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 
   <style>
+    :root {
+      --z-green-950: #06241a;
+      --z-green-900: #0b3d2e;
+      --z-green-800: #0f4d3a;
+      --z-green-700: #16634c;
+      --z-green-600: #1d7a5f;
+      --z-green-500: #259373;
+      --z-green-400: #3bb38f;
+      --z-green-100: #e6f5ef;
+      --z-green-50:  #f2faf6;
+      --z-slate-800: #1e293b;
+      --z-slate-600: #475569;
+      --z-slate-200: #e2e8f0;
+      --z-danger: #dc2626;
+      /* Shape + elevation language */
+      --z-r-control: 16px;
+      --z-r-card: 20px;
+      --z-r-sheet: 28px;
+      --z-shadow-sm: 0 2px 8px rgba(11, 61, 46, 0.12);
+      --z-shadow-card: 0 2px 10px rgba(11, 61, 46, 0.08);
+      --z-shadow-md: 0 6px 24px rgba(11, 61, 46, 0.14);
+      --z-shadow-sheet: 0 -4px 40px rgba(11, 61, 46, 0.22);
+    }
     html, body {
       margin: 0;
       font-family: 'Vazirmatn', system-ui, sans-serif;
@@ -16,6 +59,16 @@
       color: #1e293b;
     }
     input, button, select, textarea { font-family: inherit; }
+    :focus-visible { outline: 3px solid var(--z-green-500); outline-offset: 2px; }
+    .logo-mark {
+      flex: none;
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--z-green-900);
+      box-shadow: 0 2px 8px rgba(11, 61, 46, 0.35);
+    }
+    .logo-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
     .field {
       width: 100%;
       border-radius: 1rem;
@@ -25,7 +78,8 @@
       font-size: 1.125rem;
       outline: none;
     }
-    .field:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px #bfdbfe; }
+    .field:focus { border-color: var(--z-green-600); box-shadow: 0 0 0 3px var(--z-green-100); }
+    .card { border-radius: var(--z-r-card); background: #fff; box-shadow: var(--z-shadow-card); }
     .sheet-enter { animation: up .22s ease-out; }
     @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
     @media (prefers-reduced-motion: reduce) { .sheet-enter { animation: none; } }
@@ -37,12 +91,12 @@
   <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur"
           style="padding-top: env(safe-area-inset-top, 0px)">
     <div class="flex items-center gap-3 px-4 py-3">
-      <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-xl text-white">🛠</div>
-      <div class="flex-1">
-        <h1 class="text-lg font-bold leading-tight">ویرایشگر زی‌بس</h1>
-        <p class="text-sm text-slate-500">مدیریت ایستگاه‌ها، مسیرها و اتوبوس‌ها</p>
+      <div class="logo-mark"><img src="logo.png" alt="لوگوی زی‌بس" width="44" height="44"></div>
+      <div class="min-w-0 flex-1">
+        <h1 class="text-lg font-bold leading-tight text-brand-900">ویرایشگر زی‌بس</h1>
+        <p class="truncate text-sm text-slate-600">مدیریت ایستگاه‌ها، مسیرها و اتوبوس‌ها</p>
       </div>
-      <a href="index.html" class="rounded-xl bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700">نقشه</a>
+      <a href="index.html" class="flex items-center rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-800" style="min-height:44px">نقشه</a>
     </div>
 
     <!-- Tabs -->
@@ -56,20 +110,20 @@
 
   <main class="mx-auto max-w-xl px-4 pt-5">
     <div class="mb-3 flex items-center justify-between">
-      <h2 id="secTitle" class="text-xl font-bold"></h2>
-      <button id="addBtn" class="rounded-2xl bg-blue-600 px-4 py-3 text-base font-bold text-white shadow-sm active:bg-blue-700"></button>
+      <h2 id="secTitle" class="text-xl font-bold text-brand-900"></h2>
+      <button id="addBtn" class="rounded-2xl bg-brand-800 px-4 py-3 text-base font-bold text-white shadow-sm active:bg-brand-900" style="min-height:48px"></button>
     </div>
 
     <div id="list" class="space-y-3"></div>
-    <div id="emptyState" class="hidden rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center leading-8 text-slate-500"></div>
+    <div id="emptyState" class="hidden rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/60 p-8 text-center leading-8 text-slate-600"></div>
 
     <!-- Live GPS settings -->
-    <section id="liveBox" class="mt-8 rounded-2xl bg-white p-4 shadow-sm">
+    <section id="liveBox" class="card mt-8 p-4">
       <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg">📡</div>
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-lg">📡</div>
         <div class="min-w-0 flex-1">
-          <h2 class="text-lg font-bold leading-tight">تنظیمات GPS زنده</h2>
-          <p class="text-sm text-slate-500">اتصال به api.php برای نمایش اتوبوس‌های زنده</p>
+          <h2 class="text-lg font-bold leading-tight text-brand-900">تنظیمات GPS زنده</h2>
+          <p class="text-sm text-slate-600">اتصال به api.php برای نمایش اتوبوس‌های زنده</p>
         </div>
       </div>
 
@@ -90,11 +144,11 @@
       <p class="mt-2 text-sm leading-6 text-slate-500">حداقل دریافت: ۱ ثانیه · حداقل قدیمی‌شدن: ۵ ثانیه. پیشنهاد: قدیمی‌شدن حداقل ۳ برابر زمان دریافت باشد.</p>
 
       <label class="mt-4 flex items-center gap-3 rounded-2xl bg-slate-50 px-3 py-3" style="min-height:48px">
-        <input id="lvFallback" type="checkbox" class="h-6 w-6 shrink-0">
+        <input id="lvFallback" type="checkbox" class="h-6 w-6 shrink-0" style="accent-color:#0f4d3a">
         <span class="text-base leading-7">اگر راننده زنده نبود، اتوبوس آزمایشی نمایش داده شود</span>
       </label>
 
-      <button id="lvTestBtn" class="mt-4 w-full rounded-2xl bg-emerald-50 py-3 text-base font-bold text-emerald-700 active:bg-emerald-100" style="min-height:48px">🔌 تست اتصال به api.php</button>
+      <button id="lvTestBtn" class="mt-4 w-full rounded-2xl bg-brand-800 py-3 text-base font-bold text-white shadow-sm active:bg-brand-900" style="min-height:48px">🔌 تست اتصال به api.php</button>
       <p id="lvTestOut" class="mt-2 hidden rounded-xl px-3 py-2 text-sm leading-6"></p>
     </section>
 
@@ -109,21 +163,21 @@
   <div class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 pt-3 backdrop-blur"
        style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px)">
     <div class="mx-auto grid max-w-xl grid-cols-3 gap-2">
-      <button id="dlBtn" class="col-span-2 rounded-2xl bg-emerald-600 py-3 text-lg font-bold text-white active:bg-emerald-700">⬇ دانلود data.js</button>
-      <button id="copyBtn" class="rounded-2xl bg-slate-100 py-3 text-base font-bold text-slate-700 active:bg-slate-200">کپی متن</button>
+      <button id="dlBtn" class="col-span-2 rounded-2xl bg-brand-800 py-3 text-lg font-bold text-white shadow-sm active:bg-brand-900" style="min-height:52px">⬇ دانلود data.js</button>
+      <button id="copyBtn" class="rounded-2xl bg-brand-50 py-3 text-base font-bold text-brand-800 active:bg-brand-100" style="min-height:52px">کپی متن</button>
     </div>
   </div>
 
   <!-- Overlay sheet (forms + confirms) -->
   <div id="overlay" class="fixed inset-0 z-40 items-end bg-slate-900/50" style="display:none">
-    <div id="sheet" class="sheet-enter max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5"
+    <div id="sheet" class="sheet-enter max-h-[92vh] w-full overflow-y-auto rounded-t-[28px] bg-white p-5"
          style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px)"></div>
   </div>
 
   <!-- Toast -->
   <div id="toast" class="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 opacity-0 transition-opacity"
        style="bottom: calc(env(safe-area-inset-bottom, 0px) + 90px)">
-    <div id="toastText" class="rounded-2xl bg-slate-800 px-4 py-3 text-base text-white shadow-lg"></div>
+    <div id="toastText" class="rounded-2xl bg-brand-900 px-4 py-3 text-base text-white shadow-lg"></div>
   </div>
 
   <!-- Data -->
@@ -246,15 +300,16 @@
         const n = (data[k] || []).length;
         b.textContent = TAB_INFO[k].label + (n ? ' (' + toFa(n) + ')' : '');
         b.className = 'rounded-xl px-1 py-2 text-sm font-bold leading-5 ' +
-          (k === tab ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600');
+          (k === tab ? 'bg-brand-800 text-white shadow-sm' : 'bg-slate-100 text-slate-600');
+        b.style.minHeight = '44px';
       });
     }
 
     function cardButtons(kind, id) {
       return `
         <div class="mt-3 grid grid-cols-2 gap-2">
-          <button data-edit="${kind}:${id}" class="rounded-xl bg-slate-100 py-2 text-base font-medium text-slate-700 active:bg-slate-200">ویرایش</button>
-          <button data-del="${kind}:${id}" class="rounded-xl bg-red-50 py-2 text-base font-medium text-red-600 active:bg-red-100">حذف</button>
+          <button data-edit="${kind}:${id}" class="rounded-xl bg-brand-50 py-2 text-base font-bold text-brand-800 active:bg-brand-100" style="min-height:44px">ویرایش</button>
+          <button data-del="${kind}:${id}" class="rounded-xl bg-red-50 py-2 text-base font-medium text-red-600 active:bg-red-100" style="min-height:44px">حذف</button>
         </div>`;
     }
 
@@ -262,9 +317,9 @@
       let html = '';
       if (tab === 'stops') {
         html = data.stops.map((s) => `
-          <div class="rounded-2xl bg-white p-4 shadow-sm">
+          <div class="card p-4">
             <div class="flex items-start gap-3">
-              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg">📍</div>
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-lg">📍</div>
               <div class="min-w-0 flex-1">
                 <div class="truncate text-lg font-bold">${esc(s.name)}</div>
                 <div dir="ltr" class="text-right text-sm text-slate-500">${s.lat}, ${s.lng}</div>
@@ -274,7 +329,7 @@
           </div>`).join('');
       } else if (tab === 'routes') {
         html = data.routes.map((r) => `
-          <div class="rounded-2xl bg-white p-4 shadow-sm">
+          <div class="card p-4">
             <div class="flex items-start gap-3">
               <div class="mt-1 h-8 w-8 shrink-0 rounded-xl" style="background:${esc(r.color)}"></div>
               <div class="min-w-0 flex-1">
@@ -289,9 +344,9 @@
           </div>`).join('');
       } else if (tab === 'places') {
         html = data.places.map((q) => `
-          <div class="rounded-2xl bg-white p-4 shadow-sm">
+          <div class="card p-4">
             <div class="flex items-start gap-3">
-              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg">${esc(q.icon || '📍')}</div>
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-lg">${esc(q.icon || '📍')}</div>
               <div class="min-w-0 flex-1">
                 <div class="truncate text-lg font-bold">${esc(q.name)}</div>
                 <div dir="ltr" class="text-right text-sm text-slate-500">${q.lat}, ${q.lng}</div>
@@ -303,7 +358,7 @@
         html = data.buses.map((b) => {
           const r = routeById(b.routeId);
           return `
-          <div class="rounded-2xl bg-white p-4 shadow-sm">
+          <div class="card p-4">
             <div class="flex items-start gap-3">
               <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-bold text-white"
                    style="background:${r ? esc(r.color) : '#94a3b8'}">${esc(b.number)}</div>
@@ -323,7 +378,9 @@
       $('list').innerHTML = html;
       const empty = (data[tab] || []).length === 0;
       $('emptyState').classList.toggle('hidden', !empty);
-      $('emptyState').innerHTML = TAB_INFO[tab].empty;
+      $('emptyState').innerHTML =
+        '<div class="logo-mark mx-auto mb-3" style="width:56px;height:56px;border-radius:18px"><img src="logo.png" alt="" width="56" height="56"></div>' +
+        TAB_INFO[tab].empty;
     }
 
     function render() {
@@ -443,11 +500,11 @@
     const FORM_BUTTONS = `
       <p id="fErr" class="mt-3 hidden rounded-xl bg-red-50 px-3 py-2 text-sm leading-6 text-red-700"></p>
       <div class="mt-5 grid grid-cols-2 gap-3">
-        <button data-act="cancel" class="rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700">انصراف</button>
-        <button data-act="save" class="rounded-2xl bg-blue-600 py-3 text-lg font-bold text-white active:bg-blue-700">ذخیره</button>
+        <button data-act="cancel" class="rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700" style="min-height:52px">انصراف</button>
+        <button data-act="save" class="rounded-2xl bg-brand-800 py-3 text-lg font-bold text-white shadow-sm active:bg-brand-900" style="min-height:52px">ذخیره</button>
       </div>`;
     const LABEL = 'mb-1 mt-4 block text-base font-medium';
-    const GPS_BTN = `<button data-act="fill-gps" class="mt-3 w-full rounded-2xl bg-blue-50 py-3 text-base font-bold text-blue-700 active:bg-blue-100">📡 گرفتن موقعیت فعلی من</button>`;
+    const GPS_BTN = `<button data-act="fill-gps" class="mt-3 w-full rounded-2xl bg-brand-50 py-3 text-base font-bold text-brand-800 active:bg-brand-100" style="min-height:48px">📡 گرفتن موقعیت فعلی من</button>`;
     const PLACE_ICONS = [
       ['🏫', 'دانشکده'], ['🏠', 'خوابگاه'], ['📚', 'کتابخانه'], ['🍽', 'سلف / رستوران'],
       ['🏥', 'درمانگاه'], ['⚽', 'ورزشگاه'], ['🕌', 'نمازخانه'], ['📍', 'سایر']
@@ -475,7 +532,7 @@
       const cur = q && q.icon ? q.icon : '📍';
       const iconOpts = PLACE_ICONS.map((i) => `<option value="${i[0]}" ${i[0] === cur ? 'selected' : ''}>${i[0]} ${i[1]}</option>`).join('');
       openSheet(`
-        <h3 class="mb-2 text-xl font-bold">${q ? 'ویرایش مکان' : 'مکان جدید'}</h3>
+        <h3 class="mb-2 text-xl font-bold text-brand-900">${q ? 'ویرایش مکان' : 'مکان جدید'}</h3>
         <label class="${LABEL}" for="fName">نام مکان</label>
         <input id="fName" class="field" type="text" autocomplete="off" placeholder="مثلاً خوابگاه دخترانه" value="${q ? esc(q.name) : ''}">
         <label class="${LABEL}" for="fIcon">نوع مکان</label>
@@ -516,7 +573,7 @@
       editingId = id;
       const s = id == null ? null : data.stops.find((x) => x.id === id);
       openSheet(`
-        <h3 class="mb-2 text-xl font-bold">${s ? 'ویرایش ایستگاه' : 'ایستگاه جدید'}</h3>
+        <h3 class="mb-2 text-xl font-bold text-brand-900">${s ? 'ویرایش ایستگاه' : 'ایستگاه جدید'}</h3>
         <label class="${LABEL}" for="fName">نام ایستگاه</label>
         <input id="fName" class="field" type="text" autocomplete="off" placeholder="مثلاً ایستگاه مرکزی" value="${s ? esc(s.name) : ''}">
         <div class="grid grid-cols-2 gap-3">
@@ -560,7 +617,7 @@
       const stopOptions = data.stops.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
 
       openSheet(`
-        <h3 class="mb-2 text-xl font-bold">${r ? 'ویرایش مسیر' : 'مسیر جدید'}</h3>
+        <h3 class="mb-2 text-xl font-bold text-brand-900">${r ? 'ویرایش مسیر' : 'مسیر جدید'}</h3>
 
         <label class="${LABEL}" for="fName">نام مسیر</label>
         <input id="fName" class="field" type="text" autocomplete="off" placeholder="مثلاً مسیر دانشگاه" value="${r ? esc(r.name) : ''}">
@@ -576,12 +633,12 @@
         ${data.stops.length ? `
         <div class="mt-2 flex gap-2">
           <select id="fAddStop" class="field flex-1">${stopOptions}</select>
-          <button data-act="rs-add" class="rounded-2xl bg-blue-50 px-4 text-base font-bold text-blue-700 active:bg-blue-100">افزودن</button>
+          <button data-act="rs-add" class="rounded-2xl bg-brand-50 px-4 text-base font-bold text-brand-800 active:bg-brand-100">افزودن</button>
         </div>` : `<p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-800">ابتدا از بخش «ایستگاه‌ها» ایستگاه اضافه کنید.</p>`}
 
         <label class="${LABEL}" for="fPath">مسیر روی نقشه (هر خط یک نقطه: عرض، طول)</label>
         <textarea id="fPath" class="field" dir="ltr" rows="6" placeholder="30.280, 57.050&#10;30.282, 57.047">${esc(pathText)}</textarea>
-        <button data-act="path-from-stops" class="mt-2 w-full rounded-2xl bg-slate-100 py-3 text-base font-bold text-slate-700 active:bg-slate-200">
+        <button data-act="path-from-stops" class="mt-2 w-full rounded-2xl bg-slate-100 py-3 text-base font-bold text-slate-700 active:bg-slate-200" style="min-height:48px">
           ساخت مسیر از روی ایستگاه‌ها
         </button>
         ${FORM_BUTTONS}`);
@@ -592,7 +649,7 @@
     function renderSwatches() {
       $('colorSwatches').innerHTML = COLORS.map((c) => `
         <button data-act="color" data-c="${c}" aria-label="${c}"
-                class="h-9 w-9 rounded-full ${c.toLowerCase() === formColor.toLowerCase() ? 'ring-4 ring-slate-300' : ''}"
+                class="h-11 w-11 rounded-full ${c.toLowerCase() === formColor.toLowerCase() ? 'ring-4 ring-brand-200' : ''}"
                 style="background:${c}"></button>`).join('');
       $('fColor').value = formColor;
     }
@@ -605,11 +662,11 @@
       }
       box.innerHTML = formRouteStops.map((id, i) => `
         <div class="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2">
-          <span class="w-6 text-center text-sm font-bold text-slate-400">${toFa(i + 1)}</span>
+          <span class="w-6 text-center text-sm font-bold text-slate-500">${toFa(i + 1)}</span>
           <span class="min-w-0 flex-1 truncate text-base">${esc(stopName(id))}</span>
-          <button data-act="rs-up" data-i="${i}" class="h-9 w-9 rounded-xl bg-white text-lg text-slate-600 shadow-sm ${i === 0 ? 'opacity-30' : ''}">↑</button>
-          <button data-act="rs-down" data-i="${i}" class="h-9 w-9 rounded-xl bg-white text-lg text-slate-600 shadow-sm ${i === formRouteStops.length - 1 ? 'opacity-30' : ''}">↓</button>
-          <button data-act="rs-del" data-i="${i}" class="h-9 w-9 rounded-xl bg-red-50 text-lg text-red-600">✕</button>
+          <button data-act="rs-up" data-i="${i}" class="h-11 w-11 rounded-xl bg-white text-lg text-slate-600 shadow-sm ${i === 0 ? 'opacity-30' : ''}">↑</button>
+          <button data-act="rs-down" data-i="${i}" class="h-11 w-11 rounded-xl bg-white text-lg text-slate-600 shadow-sm ${i === formRouteStops.length - 1 ? 'opacity-30' : ''}">↓</button>
+          <button data-act="rs-del" data-i="${i}" class="h-11 w-11 rounded-xl bg-red-50 text-lg text-red-600">✕</button>
         </div>`).join('');
     }
 
@@ -655,9 +712,9 @@
     function openBusForm(id) {
       if (!data.routes.length) {
         openSheet(`
-          <h3 class="mb-2 text-xl font-bold">ابتدا مسیر بسازید</h3>
+          <h3 class="mb-2 text-xl font-bold text-brand-900">ابتدا مسیر بسازید</h3>
           <p class="mb-5 text-base leading-7 text-slate-600">هر اتوبوس باید به یک مسیر وصل باشد. از بخش «مسیرها» یک مسیر اضافه کنید.</p>
-          <button data-act="cancel" class="w-full rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700">باشه</button>`);
+          <button data-act="cancel" class="w-full rounded-2xl bg-brand-800 py-3 text-lg font-bold text-white" style="min-height:52px">باشه</button>`);
         return;
       }
       editingId = id;
@@ -666,7 +723,7 @@
       const routeOpts = data.routes.map((r) => `<option value="${r.id}" ${b && b.routeId === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
 
       openSheet(`
-        <h3 class="mb-2 text-xl font-bold">${b ? 'ویرایش اتوبوس' : 'اتوبوس جدید'}</h3>
+        <h3 class="mb-2 text-xl font-bold text-brand-900">${b ? 'ویرایش اتوبوس' : 'اتوبوس جدید'}</h3>
 
         <label class="${LABEL}" for="fNumber">شماره اتوبوس</label>
         <input id="fNumber" class="field" type="text" autocomplete="off" placeholder="۱۲" value="${b ? esc(b.number) : ''}">
@@ -732,11 +789,11 @@
         text = 'همه تغییرات پیش‌نویس پاک می‌شود و داده‌های فایل data.js دوباره بارگذاری می‌شود.';
       }
       openSheet(`
-        <h3 class="mb-2 text-xl font-bold">${title}</h3>
+        <h3 class="mb-2 text-xl font-bold text-brand-900">${title}</h3>
         <p class="mb-5 text-base leading-7 text-slate-600">${esc(text)}</p>
         <div class="grid grid-cols-2 gap-3">
-          <button data-act="cancel" class="rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700">انصراف</button>
-          <button data-act="confirm-del" class="rounded-2xl bg-red-600 py-3 text-lg font-bold text-white active:bg-red-700">${kind === 'reset' ? 'بازگردانی' : 'حذف'}</button>
+          <button data-act="cancel" class="rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700" style="min-height:52px">انصراف</button>
+          <button data-act="confirm-del" class="rounded-2xl bg-red-600 py-3 text-lg font-bold text-white active:bg-red-700" style="min-height:52px">${kind === 'reset' ? 'بازگردانی' : 'حذف'}</button>
         </div>`);
     }
 
@@ -823,10 +880,10 @@
       } catch (e) {
         // Fallback: show the text so it can be copied manually
         openSheet(`
-          <h3 class="mb-2 text-xl font-bold">متن data.js</h3>
+          <h3 class="mb-2 text-xl font-bold text-brand-900">متن data.js</h3>
           <p class="mb-3 text-sm text-slate-500">متن را انتخاب و کپی کنید.</p>
           <textarea id="fCopy" class="field" dir="ltr" rows="12" readonly>${esc(text)}</textarea>
-          <button data-act="cancel" class="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700">بستن</button>`);
+          <button data-act="cancel" class="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700" style="min-height:52px">بستن</button>`);
         const t = $('fCopy'); t.focus(); t.select();
       }
     }
