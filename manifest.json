@@ -1,0 +1,25 @@
+{
+  "name": "زی‌بس | ردیابی اتوبوس دانشگاه",
+  "short_name": "زی‌بس",
+  "description": "ردیابی هوشمند اتوبوس‌های دانشگاه آزاد کرمان",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0b3d2e",
+  "theme_color": "#0b3d2e",
+  "dir": "rtl",
+  "lang": "fa",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

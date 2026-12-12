@@ -4,11 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>زی‌بس | ردیابی اتوبوس دانشگاه</title>
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0b3d2e">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="زی‌بس">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
+  <link rel="manifest" href="manifest.json">
 
-  <!-- Tailwind (CDN) -->
+  <!-- Tailwind (CDN) + brand palette -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f2faf6', 100: '#e6f5ef', 200: '#bfe3d4', 400: '#3bb38f',
+              500: '#259373', 600: '#1d7a5f', 700: '#16634c', 800: '#0f4d3a',
+              900: '#0b3d2e', 950: '#06241a'
+            }
+          }
+        }
+      }
+    };
+  </script>
 
   <!-- Leaflet (CDN) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -18,6 +38,53 @@
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 
   <style>
+    :root {
+      /* Core brand */
+      --z-green-950: #06241a;
+      --z-green-900: #0b3d2e;
+      --z-green-800: #0f4d3a;
+      --z-green-700: #16634c;
+      --z-green-600: #1d7a5f;
+      --z-green-500: #259373;
+      --z-green-400: #3bb38f;
+      --z-green-100: #e6f5ef;
+      --z-green-50:  #f2faf6;
+
+      /* Neutrals */
+      --z-slate-900: #0f172a;
+      --z-slate-800: #1e293b;
+      --z-slate-600: #475569;
+      --z-slate-400: #94a3b8;
+      --z-slate-200: #e2e8f0;
+      --z-slate-100: #f1f5f9;
+      --z-slate-50:  #f8fafc;
+
+      /* Semantic */
+      --z-success: #16a34a;
+      --z-warning: #d97706;
+      --z-danger:  #dc2626;
+      --z-info:    #0ea5e9;
+
+      /* Surfaces */
+      --z-glass: rgba(255, 255, 255, 0.92);
+      --z-glass-strong: rgba(255, 255, 255, 0.97);
+      --z-overlay: rgba(15, 23, 42, 0.45);
+
+      /* Primary interactive color (used instead of the old blue) */
+      --z-primary: var(--z-green-800);
+      --z-primary-press: var(--z-green-900);
+      --z-primary-soft: var(--z-green-50);
+      --z-primary-ring: rgba(37, 147, 115, 0.30);
+      /* Shape + elevation language */
+      --z-r-control: 16px;
+      --z-r-card: 20px;
+      --z-r-sheet: 28px;
+      --z-shadow-sm: 0 2px 8px rgba(11, 61, 46, 0.12);
+      --z-shadow-card: 0 2px 10px rgba(11, 61, 46, 0.08);
+      --z-shadow-md: 0 6px 24px rgba(11, 61, 46, 0.14);
+      --z-shadow-sheet: 0 -4px 40px rgba(11, 61, 46, 0.22);
+    }
+
     html, body {
       height: 100%;
       margin: 0;
@@ -26,6 +93,7 @@
       overflow: hidden;
       overscroll-behavior-y: contain;
     }
+    :focus-visible { outline: 3px solid var(--z-green-500); outline-offset: 2px; }
     #map {
       position: fixed;
       inset: 0;
@@ -57,12 +125,23 @@
     }
     .header-card {
       pointer-events: auto;
-      background: rgba(255, 255, 255, 0.92);
+      background: var(--z-glass);
       -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
       border-radius: 20px;
-      box-shadow: 0 6px 24px rgba(30, 41, 59, 0.12);
+      box-shadow: var(--z-shadow-md);
     }
+    .logo-mark {
+      flex: none;
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--z-green-900);
+      box-shadow: 0 2px 8px rgba(11, 61, 46, 0.35);
+      border: 0; padding: 0; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .logo-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
     /* Custom markers */
     .stop-hit {
@@ -81,17 +160,17 @@
     }
     .stop-dot.sel {
       transform: scale(1.38);
-      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.28), 0 3px 10px rgba(15, 23, 42, 0.35);
+      box-shadow: 0 0 0 5px var(--z-primary-ring), 0 3px 10px rgba(15, 23, 42, 0.35);
     }
     .uni-pin {
       width: 44px; height: 44px;
       border-radius: 16px;
-      background: #1e293b;
+      background: var(--z-green-900);
       color: #fff;
       display: flex; align-items: center; justify-content: center;
       font-size: 22px;
       border: 3px solid #fff;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+      box-shadow: 0 6px 18px rgba(11, 61, 46, 0.45);
       box-sizing: border-box;
     }
     .bus-pin {
@@ -128,9 +207,9 @@
       max-width: 28rem;
       margin: 0 auto;
       background: #fff;
-      border-radius: 28px;
+      border-radius: var(--z-r-sheet);
       padding: 10px 20px 20px;
-      box-shadow: 0 -4px 40px rgba(15, 23, 42, 0.22);
+      box-shadow: var(--z-shadow-sheet);
     }
     #sheet .sheet-card {
       max-height: 76vh;
@@ -151,11 +230,48 @@
       transition: background .2s ease, color .2s ease;
     }
     .mode-btn.on {
-      background: #2563eb;
+      background: var(--z-primary);
       color: #fff;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 4px 12px rgba(15, 77, 58, 0.35);
     }
-    .occ-bar { height: 8px; flex: 1; border-radius: 4px; background: #e2e8f0; }
+    .occ-bar { height: 10px; flex: 1; border-radius: 5px; background: #e2e8f0; }
+    .bus-pin.live { animation: livering 2.2s ease-out infinite; }
+    .bus-pin.sel.live { animation: none; }
+    @keyframes livering {
+      0%   { box-shadow: 0 0 0 0 rgba(37, 147, 115, 0.55), 0 6px 16px rgba(15, 23, 42, 0.35); }
+      70%, 100% { box-shadow: 0 0 0 12px rgba(37, 147, 115, 0), 0 6px 16px rgba(15, 23, 42, 0.35); }
+    }
+    .live-dot { position: relative; display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+    .live-dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #16a34a; animation: dotping 1.8s ease-out infinite; }
+    @keyframes dotping { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(2.8); opacity: 0; } }
+    .hero-eta { background: var(--z-green-900); color: #fff; border-radius: 20px; }
+    .welcome-backdrop {
+      position: fixed; inset: 0; z-index: 1400;
+      display: none; align-items: center; justify-content: center;
+      padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+      background: rgba(6, 36, 26, 0.62);
+      -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+    }
+    .welcome-backdrop.open { display: flex; }
+    .welcome-card {
+      width: 100%; max-width: 24rem;
+      max-height: calc(100dvh - 40px);
+      overflow-y: auto;
+      background: #fff;
+      border-radius: var(--z-r-sheet);
+      padding: 28px 24px 22px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(6, 36, 26, 0.4);
+    }
+    .welcome-logo {
+      width: 84px; height: 84px;
+      margin: 0 auto 14px;
+      border-radius: 24px;
+      overflow: hidden;
+      background: var(--z-green-900);
+      box-shadow: 0 8px 24px rgba(11, 61, 46, 0.35);
+    }
+    .welcome-logo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
     /* Trip picker */
     .trip-btn {
@@ -165,6 +281,14 @@
       font-family: inherit;
       text-align: right;
       cursor: pointer;
+    }
+    .trip-ico {
+      flex: none;
+      width: 34px; height: 34px;
+      border-radius: 12px;
+      background: var(--z-green-100);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px;
     }
     .pick-backdrop {
       position: fixed;
@@ -203,9 +327,9 @@
       transition: border-color .15s ease, background .15s ease;
     }
     .search-input:focus {
-      border-color: #2563eb;
+      border-color: var(--z-green-600);
       background: #fff;
-      box-shadow: 0 0 0 3px #dbeafe;
+      box-shadow: 0 0 0 3px var(--z-green-100);
     }
     .opt {
       display: flex;
@@ -225,9 +349,9 @@
       cursor: pointer;
     }
     .opt.on {
-      border-color: #2563eb;
-      background: #eff6ff;
-      color: #1d4ed8;
+      border-color: var(--z-green-600);
+      background: var(--z-green-50);
+      color: var(--z-green-800);
       font-weight: 700;
     }
     .go-btn {
@@ -235,14 +359,15 @@
       min-height: 52px;
       border: 0;
       border-radius: 18px;
-      background: #2563eb;
+      background: var(--z-primary);
       color: #fff;
       font-family: inherit;
       font-size: 17px;
       font-weight: 700;
-      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 6px 16px rgba(15, 77, 58, 0.35);
       cursor: pointer;
     }
+    .go-btn:active { background: var(--z-primary-press); }
     .go-btn:disabled {
       background: #cbd5e1;
       box-shadow: none;
@@ -263,8 +388,8 @@
     }
     .place-dot.sel {
       transform: scale(1.2);
-      border-color: #2563eb;
-      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25), 0 4px 12px rgba(15, 23, 42, 0.3);
+      border-color: var(--z-green-600);
+      box-shadow: 0 0 0 4px var(--z-primary-ring), 0 4px 12px rgba(15, 23, 42, 0.3);
     }
     .plan-pin-wrap { position: relative; width: 0; height: 0; }
     .plan-pin {
@@ -290,7 +415,7 @@
       border: 6px solid transparent;
       border-top-color: inherit;
       border-bottom: 0;
-      border-top-color: var(--pin, #2563eb);
+      border-top-color: var(--pin, #16634c);
     }
     /* Trip itinerary sheet (supports expanded + minimized peek) */
     .trip-sheet { z-index: 1200; }
@@ -303,7 +428,7 @@
     }
     .trip-sheet.peek .trip-card {
       padding: 8px 16px 14px;
-      border-radius: 24px;
+      border-radius: var(--z-r-sheet);
     }
     .trip-drag { touch-action: none; cursor: grab; }
     .trip-scroll {
@@ -345,11 +470,11 @@
       border: 0;
       border-radius: 24px;
       background: #fff;
-      color: #1e293b;
+      color: var(--z-green-900);
       font-family: inherit;
       font-size: 15px;
       font-weight: 700;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
+      box-shadow: var(--z-shadow-md);
       cursor: pointer;
       transition: bottom .25s ease;
     }
@@ -374,7 +499,7 @@
       backdrop-filter: blur(8px);
       font-size: 13px;
       font-weight: 700;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+      box-shadow: var(--z-shadow-sm);
       transition: bottom .25s ease;
       pointer-events: none;
     }
@@ -385,6 +510,7 @@
     .live-chip .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) {
       .sheet, .bus-pin, .stop-dot, .place-dot, .mode-btn, .pick-backdrop, .fab { transition: none; }
+      .bus-pin.live, .live-dot::after { animation: none; }
     }
   </style>
 </head>
@@ -393,23 +519,23 @@
   <!-- Header -->
   <div class="header-wrap">
     <header class="header-card flex items-center gap-3 px-4 py-3">
-      <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-xl text-white">
-        🚌
-      </div>
+      <button id="aboutBtn" type="button" class="logo-mark" aria-label="درباره زی‌بس">
+        <img src="logo.png" alt="لوگوی زی‌بس" width="44" height="44">
+      </button>
       <div class="min-w-0 flex-1">
-        <h1 class="text-lg font-bold leading-tight text-slate-800">زی‌بس</h1>
-        <p id="uniName" class="truncate text-sm text-slate-500">اتوبوس‌های دانشگاه</p>
+        <h1 class="text-lg font-bold leading-tight text-brand-900">زی‌بس</h1>
+        <p id="uniName" class="truncate text-sm text-slate-600">اتوبوس‌های دانشگاه</p>
       </div>
-      <a href="editor.html" class="rounded-xl bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600">ویرایشگر</a>
+      <a href="editor.html" class="flex items-center rounded-xl bg-brand-50 px-3 text-sm font-bold text-brand-800" style="min-height:44px">ویرایشگر</a>
     </header>
     <div class="header-card mt-2 grid grid-cols-2 gap-1 p-1" role="group" aria-label="جهت حرکت">
       <button id="modeTo" class="mode-btn" aria-pressed="true">رفتن به دانشگاه</button>
       <button id="modeFrom" class="mode-btn" aria-pressed="false">برگشت از دانشگاه</button>
     </div>
-    <button id="tripBtn" class="header-card trip-btn mt-2 flex items-center gap-3 px-4" aria-haspopup="dialog">
-      <span class="text-xl">🔍</span>
-      <span id="tripBtnText" class="min-w-0 flex-1 truncate text-base font-bold text-slate-700">کجا می‌خواهید بروید؟</span>
-      <span class="text-lg text-slate-400">‹</span>
+    <button id="tripBtn" class="header-card trip-btn mt-2 flex items-center gap-3 px-3" aria-haspopup="dialog">
+      <span class="trip-ico">🔍</span>
+      <span id="tripBtnText" class="min-w-0 flex-1 truncate text-base font-bold text-brand-900">کجا می‌خواهید بروید؟</span>
+      <span class="text-lg font-bold text-brand-600">‹</span>
     </button>
     <div id="notice" class="pointer-events-auto mt-2 hidden rounded-2xl bg-amber-50/95 px-4 py-3 text-sm leading-7 text-amber-800 shadow"></div>
   </div>
@@ -443,6 +569,19 @@
     </div>
   </div>
 
+  <!-- Welcome / About card -->
+  <div id="welcome" class="welcome-backdrop" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="welcome-card">
+      <div class="welcome-logo"><img src="logo.png" alt="لوگوی زی‌بس" width="84" height="84"></div>
+      <h2 id="welcomeTitle" class="text-2xl font-bold text-brand-900">زی‌بس</h2>
+      <p class="mt-1 text-sm font-medium text-slate-600">ردیابی زنده اتوبوس‌های دانشگاه آزاد کرمان</p>
+      <span class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-800"><span class="live-dot"></span>زنده · دانشگاه آزاد کرمان</span>
+      <p class="mt-4 text-right text-base leading-8 text-slate-700">با زی‌بس مسیر اتوبوس را روی نقشه ببین، زمان رسیدن را تخمین بزن و برای رفتن به دانشگاه یا برگشت، بهترین برنامه سفر را پیدا کن.</p>
+      <p class="mt-2 text-right text-sm leading-7 text-slate-500">داده‌های زنده از رانندگان دریافت می‌شود؛ وقتی راننده‌ای متصل نباشد، سیستم به‌صورت آزمایشی ادامه می‌دهد تا همیشه تصویر واضحی داشته باشی.</p>
+      <button id="welcomeClose" type="button" class="go-btn mt-5">شروع</button>
+    </div>
+  </div>
+
   <!-- Data -->
   <script src="data.js"></script>
 
@@ -464,9 +603,19 @@
     function esc(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+    // Readable text color for a route-colored surface (white or near-black)
+    function onColor(hex) {
+      const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+      if (!m) return '#fff';
+      const n = parseInt(m[1], 16);
+      const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+        v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) > 0.3 ? '#0f172a' : '#fff';
+    }
     function showNotice(msg) {
       const n = document.getElementById('notice');
-      n.innerHTML = msg;
+      n.innerHTML = '<div class="flex items-start gap-3"><img src="logo.png" alt="" width="32" height="32" class="h-8 w-8 shrink-0 rounded-lg"><div class="min-w-0 flex-1">' + msg + '</div></div>';
       n.classList.remove('hidden');
     }
     const byId = (id) => document.getElementById(id);
@@ -692,7 +841,7 @@
         const off = b.status === 'inactive' ? ' off' : '';
         const icon = L.divIcon({
           className: '',
-          html: '<div class="bus-pin' + off + '" style="background:' + esc(route.color) + '">🚌<span>' + esc(toFa(b.number)) + '</span></div>',
+          html: '<div class="bus-pin' + off + '" style="background:' + esc(route.color) + ';color:' + onColor(route.color) + '">🚌<span>' + esc(toFa(b.number)) + '</span></div>',
           iconSize: [64, 34],
           iconAnchor: [32, 17]
         });
@@ -774,7 +923,7 @@
       return toFa(Math.floor(sec / 60)) + ' دقیقه پیش';
     }
     function busBadgeHtml(e) {
-      if (e.live) return '<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>زنده · GPS</span>';
+      if (e.live) return '<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><span class="live-dot"></span>زنده · GPS</span>';
       if (e.offline) return '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">آفلاین</span>';
       return '<span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">داده آزمایشی</span>';
     }
@@ -793,7 +942,7 @@
       const r = arrivalsForStop(stopId);
       const all = r.active.concat(r.inactive);
       if (!all.length) return '';
-      if (r.active.some((a) => a.e.live)) return '<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>زنده</span>';
+      if (r.active.some((a) => a.e.live)) return '<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700"><span class="live-dot"></span>زنده</span>';
       if (all.every((a) => a.e.offline)) return '<span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">آفلاین</span>';
       return '<span class="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">داده آزمایشی</span>';
     }
@@ -859,11 +1008,11 @@
       document.getElementById('sheetBody').innerHTML =
         '<div class="flex items-center justify-between">' +
           '<span id="liveBadge">' + busBadgeHtml(e) + '</span>' +
-          '<button id="sheetClose" aria-label="بستن" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+          '<button id="sheetClose" aria-label="بستن" class="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
         '</div>' +
 
         '<div class="mt-2 flex items-center gap-3">' +
-          '<div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white" style="background:' + esc(r.color) + '">' + esc(toFa(b.number)) + '</div>' +
+          '<div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white" style="background:' + esc(r.color) + ';color:' + onColor(r.color) + '">' + esc(toFa(b.number)) + '</div>' +
           '<div class="min-w-0 flex-1">' +
             '<div class="truncate text-xl font-bold text-slate-800">اتوبوس ' + esc(toFa(b.number)) + '</div>' +
             '<div class="truncate text-sm text-slate-500">' + esc(r.name) + '</div>' +
@@ -875,28 +1024,29 @@
 
         '<div id="liveAge" class="mt-3 hidden rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"></div>' +
 
-        '<div class="mt-3 rounded-2xl bg-slate-50 px-4 py-3">' +
-          '<div class="text-sm text-slate-500">مقصد</div>' +
-          '<div id="liveDest" class="text-lg font-bold text-slate-800">—</div>' +
-        '</div>' +
-
         '<div class="mt-3 grid grid-cols-2 gap-3">' +
-          '<div class="rounded-2xl bg-slate-50 px-4 py-3">' +
-            '<div class="text-sm text-slate-500">ایستگاه بعدی</div>' +
-            '<div id="liveNext" class="truncate text-lg font-bold text-slate-800">—</div>' +
+          '<div class="hero-eta px-4 py-3">' +
+            '<div class="text-sm text-brand-200">زمان رسیدن</div>' +
+            '<div id="liveEta" class="mt-0.5 text-2xl font-bold leading-tight">—</div>' +
           '</div>' +
-          '<div class="rounded-2xl bg-slate-50 px-4 py-3">' +
-            '<div class="text-sm text-slate-500">زمان رسیدن</div>' +
-            '<div id="liveEta" class="text-lg font-bold text-slate-800">—</div>' +
+          '<div class="rounded-2xl bg-brand-50 px-4 py-3">' +
+            '<div class="text-sm text-slate-600">ایستگاه بعدی</div>' +
+            '<div id="liveNext" class="mt-0.5 truncate text-lg font-bold leading-snug text-brand-900">—</div>' +
           '</div>' +
         '</div>' +
 
-        '<div class="mt-3 rounded-2xl bg-slate-50 px-4 py-3">' +
-          '<div class="flex items-center justify-between">' +
-            '<span class="text-sm text-slate-500">ظرفیت</span>' +
-            '<span class="text-base font-bold" style="color:' + occ.color + '">' + occ.label + '</span>' +
+        '<div class="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4">' +
+          '<div class="flex items-center justify-between gap-3 py-3">' +
+            '<span class="text-sm text-slate-500">مقصد</span>' +
+            '<span id="liveDest" class="min-w-0 truncate text-base font-bold text-slate-800">—</span>' +
           '</div>' +
-          '<div class="mt-2 flex gap-1.5" dir="rtl">' + bars + '</div>' +
+          '<div class="py-3">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="text-sm text-slate-500">ظرفیت</span>' +
+              '<span class="text-base font-bold" style="color:' + occ.color + '">' + occ.label + '</span>' +
+            '</div>' +
+            '<div class="mt-2 flex gap-1.5" dir="rtl">' + bars + '</div>' +
+          '</div>' +
         '</div>';
 
       document.getElementById('sheetClose').addEventListener('click', closeSheet);
@@ -968,14 +1118,14 @@
               '</span>' +
             '</div>' +
             '<button data-pick-bus="' + f.e.bus.id + '" class="mt-2 flex w-full items-center gap-3 text-right" style="cursor:pointer">' +
-              '<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xl font-bold text-white shadow-sm" style="background:' + esc(f.route.color) + '">' + esc(toFa(f.e.bus.number)) + '</div>' +
+              '<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xl font-bold text-white shadow-sm" style="background:' + esc(f.route.color) + ';color:' + onColor(f.route.color) + '">' + esc(toFa(f.e.bus.number)) + '</div>' +
               '<div class="min-w-0 flex-1">' +
                 '<div class="truncate text-base font-bold text-slate-800">به سمت ' + esc(destFor(f.e)) + '</div>' +
                 '<div id="stopFastAway" class="truncate text-xs text-slate-600">' + esc(arrivalAwayText(f)) + ' · <span style="color:' + occ.color + ';font-weight:700">' + occ.label + '</span></div>' +
               '</div>' +
               '<div class="shrink-0 text-left">' +
                 '<div id="stopFastEta" class="text-lg font-bold text-slate-900">' + fmtEta(f.seconds) + '</div>' +
-                '<div class="text-[11px] text-blue-600 font-medium">مشاهده اتوبوس ‹</div>' +
+                '<div class="text-[11px] text-brand-700 font-medium">مشاهده اتوبوس ‹</div>' +
               '</div>' +
             '</button>' +
           '</div>';
@@ -993,7 +1143,7 @@
                 const etaTxt = tracked ? fmtEta(a.seconds) : unavailLabel(a.e);
                 const subTxt = tracked ? arrivalAwayText(a) + ' · ' + occ.label : a.route.name;
                 return '<button data-pick-bus="' + a.e.bus.id + '" class="flex w-full items-center gap-2.5 rounded-2xl bg-slate-50 px-3 py-2.5 text-right active:bg-slate-100">' +
-                  '<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white" style="background:' + esc(a.route.color) + '">' + esc(toFa(a.e.bus.number)) + '</span>' +
+                  '<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white" style="background:' + esc(a.route.color) + ';color:' + onColor(a.route.color) + '">' + esc(toFa(a.e.bus.number)) + '</span>' +
                   '<div class="min-w-0 flex-1">' +
                     '<div class="truncate text-sm font-bold text-slate-800">' + (a.e.live ? '<span class="text-emerald-600">● </span>' : '') + 'اتوبوس ' + esc(toFa(a.e.bus.number)) + ' · به سمت ' + esc(destFor(a.e)) + '</div>' +
                     '<div id="stopArrSub_' + a.e.bus.id + '" class="truncate text-xs text-slate-500">' + esc(subTxt) + '</div>' +
@@ -1014,13 +1164,13 @@
       const gpsDist = P.gps ? distM([s.lat, s.lng], P.gps) : null;
 
       const routeChips = rts.length
-        ? rts.map((r) => '<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-white" style="background:' + esc(r.color) + '">' + esc(r.name) + '</span>').join('')
+        ? rts.map((r) => '<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-white" style="background:' + esc(r.color) + ';color:' + onColor(r.color) + '">' + esc(r.name) + '</span>').join('')
         : '<span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">بدون مسیر فعال</span>';
 
       const infoPills =
         '<div class="mt-2.5 flex flex-wrap gap-1.5 text-xs">' +
           '<span class="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600">🎓 فاصله تا دانشگاه: ' + fmtDist(uniDist) + ' (' + fmtMin(walkMin(uniDist)) + ' پیاده)</span>' +
-          (gpsDist != null ? '<span class="rounded-lg bg-blue-50 px-2.5 py-1 font-medium text-blue-700">🎯 از شما: ' + fmtDist(gpsDist) + ' (' + fmtMin(walkMin(gpsDist)) + ')</span>' : '') +
+          (gpsDist != null ? '<span class="rounded-lg bg-brand-50 px-2.5 py-1 font-medium text-brand-800">🎯 از شما: ' + fmtDist(gpsDist) + ' (' + fmtMin(walkMin(gpsDist)) + ')</span>' : '') +
         '</div>';
 
       const routesDetailHtml = rts.map((r) => {
@@ -1033,10 +1183,10 @@
 
         const listItems = ordered.map((x) => {
           const isCur = x.stop.id === s.id;
-          return '<button data-jump-stop="' + x.stop.id + '" class="flex w-full items-center gap-2 py-1.5 text-right text-sm ' + (isCur ? 'font-bold text-blue-700' : 'text-slate-600') + '">' +
-            '<span class="h-2.5 w-2.5 shrink-0 rounded-full ' + (isCur ? 'ring-4 ring-blue-100' : '') + '" style="background:' + esc(r.color) + '"></span>' +
+          return '<button data-jump-stop="' + x.stop.id + '" class="flex w-full items-center gap-2 py-1.5 text-right text-sm ' + (isCur ? 'font-bold text-brand-800' : 'text-slate-600') + '">' +
+            '<span class="h-2.5 w-2.5 shrink-0 rounded-full ' + (isCur ? 'ring-4 ring-brand-100' : '') + '" style="background:' + esc(r.color) + '"></span>' +
             '<span class="flex-1 truncate">' + esc(stopLabel(x.stop)) + (isCur ? ' (همین ایستگاه)' : '') + '</span>' +
-            (!isCur ? '<span class="text-xs text-slate-400">مشاهده ‹</span>' : '') +
+            (!isCur ? '<span class="text-xs text-slate-500">مشاهده ‹</span>' : '') +
           '</button>';
         }).join('');
 
@@ -1063,11 +1213,11 @@
             '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">' + (gate ? '🚪 درب دانشگاه' : '🚏 ایستگاه اتوبوس') + '</span>' +
             '<span id="stopBadgeWrap">' + stopBadgeHtml(s.id) + '</span>' +
           '</div>' +
-          '<button id="sheetClose" aria-label="بستن" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+          '<button id="sheetClose" aria-label="بستن" class="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
         '</div>' +
 
         '<div class="mt-2 flex items-center gap-3">' +
-          '<div class="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl text-2xl text-white" style="width:52px;height:52px;background:' + esc(stopColor(s.id)) + '">' + (gate ? '🚪' : '🚏') + '</div>' +
+          '<div class="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl text-2xl text-white" style="width:52px;height:52px;background:' + esc(stopColor(s.id)) + ';color:' + onColor(stopColor(s.id)) + '">' + (gate ? '🚪' : '🚏') + '</div>' +
           '<div class="min-w-0 flex-1">' +
             '<h2 class="truncate text-xl font-bold text-slate-800">' + esc(stopLabel(s)) + '</h2>' +
             '<div class="mt-1 flex flex-wrap gap-1.5">' + routeChips + '</div>' +
@@ -1077,8 +1227,8 @@
         infoPills +
 
         '<div class="mt-3 grid grid-cols-2 gap-2">' +
-          '<button data-stop-act="from" class="flex items-center justify-center gap-1.5 rounded-2xl bg-blue-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-blue-700" style="min-height:48px">🚀 شروع سفر از اینجا</button>' +
-          '<button data-stop-act="to" class="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-emerald-700" style="min-height:48px">🎯 می‌خواهم به اینجا بروم</button>' +
+          '<button data-stop-act="from" class="flex items-center justify-center gap-1.5 rounded-2xl bg-brand-800 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-brand-900" style="min-height:48px">🚀 شروع سفر از اینجا</button>' +
+          '<button data-stop-act="to" class="flex items-center justify-center gap-1.5 rounded-2xl border-2 border-brand-700 bg-brand-50 px-3 py-3 text-sm font-bold text-brand-800 active:bg-brand-100" style="min-height:48px">🎯 می‌خواهم به اینجا بروم</button>' +
         '</div>' +
 
         '<div id="stopArrivalsBox">' + renderStopArrivalsHtml(s.id) + '</div>' +
@@ -1104,11 +1254,11 @@
       byId('sheetBody').innerHTML =
         '<div class="flex items-center justify-between">' +
           '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">' + esc(q.icon || '📍') + ' مکان / نقطه مهم</span>' +
-          '<button id="sheetClose" aria-label="بستن" class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
+          '<button id="sheetClose" aria-label="بستن" class="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
         '</div>' +
 
         '<div class="mt-2 flex items-center gap-3">' +
-          '<div class="flex shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-2xl" style="width:52px;height:52px">' + esc(q.icon || '📍') + '</div>' +
+          '<div class="flex shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-2xl" style="width:52px;height:52px">' + esc(q.icon || '📍') + '</div>' +
           '<div class="min-w-0 flex-1">' +
             '<h2 class="truncate text-xl font-bold text-slate-800">' + esc(q.name) + '</h2>' +
             '<div class="text-sm text-slate-500">🎓 فاصله تا دانشگاه: ' + fmtDist(uniDist) + ' (' + fmtMin(walkMin(uniDist)) + ' پیاده)</div>' +
@@ -1116,15 +1266,15 @@
         '</div>' +
 
         '<div class="mt-3 grid grid-cols-2 gap-2">' +
-          '<button data-place-act="from" class="flex items-center justify-center gap-1.5 rounded-2xl bg-blue-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-blue-700" style="min-height:48px">🚀 شروع سفر از اینجا</button>' +
-          '<button data-place-act="to" class="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-emerald-700" style="min-height:48px">🎯 می‌خواهم به اینجا بروم</button>' +
+          '<button data-place-act="from" class="flex items-center justify-center gap-1.5 rounded-2xl bg-brand-800 px-3 py-3 text-sm font-bold text-white shadow-sm active:bg-brand-900" style="min-height:48px">🚀 شروع سفر از اینجا</button>' +
+          '<button data-place-act="to" class="flex items-center justify-center gap-1.5 rounded-2xl border-2 border-brand-700 bg-brand-50 px-3 py-3 text-sm font-bold text-brand-800 active:bg-brand-100" style="min-height:48px">🎯 می‌خواهم به اینجا بروم</button>' +
         '</div>' +
 
         (near ? '<div class="mt-3 rounded-2xl bg-slate-50 p-3.5">' +
           '<div class="text-xs font-bold text-slate-500">نزدیک‌ترین ایستگاه اتوبوس</div>' +
           '<button data-jump-stop="' + near.stop.id + '" class="mt-1.5 flex w-full items-center justify-between text-right">' +
             '<span class="text-base font-bold text-slate-800">🚏 ' + esc(stopLabel(near.stop)) + '</span>' +
-            '<span class="text-sm font-medium text-blue-600">' + fmtDist(near.dist) + ' (' + fmtMin(walkMin(near.dist)) + ') ‹</span>' +
+            '<span class="text-sm font-medium text-brand-700">' + fmtDist(near.dist) + ' (' + fmtMin(walkMin(near.dist)) + ') ‹</span>' +
           '</button>' +
         '</div>' +
         '<div id="stopArrivalsBox">' + renderStopArrivalsHtml(near.stop.id) + '</div>' : '');
@@ -1660,7 +1810,7 @@
         '<div class="search-wrap mb-3">' +
           '<span class="pointer-events-none absolute right-3.5 text-base text-slate-400">🔍</span>' +
           '<input id="pickSearch" class="search-input" type="search" autocomplete="off" placeholder="' + searchHint + '" value="' + esc(P.query) + '">' +
-          '<button id="pickClear" type="button" data-act="clear-q" aria-label="پاک کردن جستجو" class="' + (P.query ? '' : 'hidden ') + 'absolute left-2 flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-sm text-slate-600">✕</button>' +
+          '<button id="pickClear" type="button" data-act="clear-q" aria-label="پاک کردن جستجو" class="' + (P.query ? '' : 'hidden ') + 'absolute left-1 flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm text-slate-600">✕</button>' +
         '</div>';
 
       const freeSection = section(to ? 'مبدأ' : 'مقصد', '', searchBox + '<div id="pickLists"></div>');
@@ -1773,7 +1923,7 @@
     function planPinIcon(text, color) {
       return L.divIcon({
         className: '',
-        html: '<div class="plan-pin-wrap"><div class="plan-pin" style="background:' + esc(color) + ';--pin:' + esc(color) + '">' + esc(text) + '</div></div>',
+        html: '<div class="plan-pin-wrap"><div class="plan-pin" style="background:' + esc(color) + ';color:' + onColor(color) + ';--pin:' + esc(color) + '">' + esc(text) + '</div></div>',
         iconSize: [0, 0],
         iconAnchor: [0, 0]
       });
@@ -1796,7 +1946,7 @@
       }
       const PIN_TEXT = { origin: 'مبدأ', board: 'سوار', alight: 'پیاده', end: 'مقصد' };
 
-      addPin(pl.legs[0].from, 'origin', '#2563eb');
+      addPin(pl.legs[0].from, 'origin', '#16634c');
 
       pl.legs.forEach((l) => {
         if (l.type === 'walk') {
@@ -1882,7 +2032,7 @@
       if (p.end) { dotIcon = '📍'; dotStyle = 'border-color:#ef4444'; }
       else if (p.board) { dotIcon = '🚌'; dotStyle = 'border-color:' + esc(p.board.color) + ';background:' + esc(p.board.color) + '22'; }
       else if (p.alight) { dotIcon = '🚏'; dotStyle = 'border-color:' + esc(p.alight.color); }
-      else if (p.origin) { dotIcon = ''; dotStyle = 'border-color:#bfdbfe;background:#2563eb'; }
+      else if (p.origin) { dotIcon = ''; dotStyle = 'border-color:#bfe3d4;background:#16634c'; }
 
       let cap;
       if (p.end && p.alight) cap = 'پیاده شدن · مقصد';
@@ -1901,9 +2051,9 @@
       if (p.board) {
         const b = p.board;
         const stt = STATUS[b.status] || STATUS.active;
-        h += '<div class="mt-2 rounded-2xl bg-slate-50 px-3 py-2.5">' +
+        h += '<div class="mt-2 rounded-2xl bg-slate-50 px-3 py-2.5" style="border-right:4px solid ' + esc(b.color) + '">' +
           '<div class="flex flex-wrap items-center gap-2">' +
-            '<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-bold text-white" style="background:' + esc(b.color) + '">🚌 ' + esc(toFa(b.busNumber)) + '</span>' +
+            '<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-bold text-white" style="background:' + esc(b.color) + ';color:' + onColor(b.color) + '">🚌 ' + esc(toFa(b.busNumber)) + '</span>' +
             (b.live ? '<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">● زنده · GPS</span>' : '<span class="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">آزمایشی</span>') +
             '<span class="text-sm font-medium text-slate-700">' + (b.minutes < 1 ? 'اتوبوس در حال رسیدن است' : 'انتظار ' + fmtMin(b.minutes)) + '</span>' +
             (b.status !== 'active' ? '<span class="rounded-full px-2 py-0.5 text-xs font-medium" style="background:' + stt.bg + ';color:' + stt.fg + '">' + stt.label + '</span>' : '') +
@@ -1913,7 +2063,7 @@
       }
 
       if (seg && seg.type === 'walk') {
-        h += '<div class="mt-2 flex items-center gap-2 text-sm text-slate-600"><span class="text-base">🚶</span>پیاده‌روی ' +
+        h += '<div class="mt-2 inline-flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm font-medium text-slate-600"><span class="text-base">🚶</span>پیاده‌روی ' +
           toFa(seg.meters) + ' متر · ' + fmtMin(seg.minutes) + '</div>';
       } else if (seg && seg.type === 'ride') {
         const items = seg.between.map((x) =>
@@ -1945,7 +2095,7 @@
       const bus = pl.legs.filter((l) => l.type === 'wait');
       if (!bus.length) return '';
       const n = bus.filter((l) => l.live).length;
-      if (n === bus.length) return '<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>زنده</span>';
+      if (n === bus.length) return '<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><span class="live-dot"></span>زنده</span>';
       if (n === 0) return '<span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">داده آزمایشی</span>';
       return '<span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700">زنده + آزمایشی</span>';
     }
@@ -1954,7 +2104,7 @@
       const chips = [];
       pl.legs.forEach((l) => {
         if (l.type === 'walk' && l.meters >= 15) chips.push('<span class="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-600">🚶 ' + toFa(l.minutes) + '</span>');
-        if (l.type === 'ride') chips.push('<span class="rounded-full px-2.5 py-1 text-xs font-bold text-white" style="background:' + esc(l.color) + '">🚌 ' + (l.live ? '● ' : '') + esc(toFa(l.busNumber)) + ' · ' + toFa(l.minutes) + '</span>');
+        if (l.type === 'ride') chips.push('<span class="rounded-full px-2.5 py-1 text-xs font-bold text-white" style="background:' + esc(l.color) + ';color:' + onColor(l.color) + '">🚌 ' + (l.live ? '● ' : '') + esc(toFa(l.busNumber)) + ' · ' + toFa(l.minutes) + '</span>');
       });
       return chips.join('<span class="text-slate-400">›</span>');
     }
@@ -1974,7 +2124,7 @@
                 '</div>' +
                 '<div class="mt-0.5 truncate text-sm text-slate-600">' + esc(req.origin.label) + ' ← ' + esc(req.destination.label) + '</div>' +
               '</div>' +
-              '<button data-act="expand" class="shrink-0 rounded-xl bg-blue-50 px-3 py-2.5 text-sm font-bold text-blue-700" style="min-height:44px">جزئیات ▴</button>' +
+              '<button data-act="expand" class="shrink-0 rounded-xl bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-800" style="min-height:44px">جزئیات ▴</button>' +
               '<button data-act="close" aria-label="بستن برنامه سفر" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>' +
             '</div>' +
           '</div>';
@@ -2010,15 +2160,15 @@
             '</div>' +
           '</div>' +
 
-          '<div class="mt-1.5 rounded-2xl bg-slate-50 px-4 py-3">' +
+          '<div class="hero-eta mt-1.5 px-4 py-3">' +
             '<div class="flex items-end justify-between gap-3">' +
               '<div>' +
-                '<div class="text-3xl font-bold leading-tight text-slate-800">' + fmtMin(pl.totalMin) + '</div>' +
-                '<div class="text-sm text-slate-500">حرکت ' + clock(pl.departure) + ' · رسیدن ' + clock(pl.arrival) + '</div>' +
+                '<div class="text-3xl font-bold leading-tight text-white">' + fmtMin(pl.totalMin) + '</div>' +
+                '<div class="text-sm text-brand-200">حرکت ' + clock(pl.departure) + ' · رسیدن ' + clock(pl.arrival) + '</div>' +
               '</div>' +
             '</div>' +
             '<div class="mt-2 flex flex-wrap items-center gap-1.5">' + chipsHtml + '</div>' +
-            '<div class="mt-2 truncate text-sm font-medium text-slate-700">' + esc(req.origin.label) + ' ← ' + esc(req.destination.label) + '</div>' +
+            '<div class="mt-2 truncate text-sm font-medium text-brand-100">' + esc(req.origin.label) + ' ← ' + esc(req.destination.label) + '</div>' +
           '</div>' +
         '</div>' +
 
@@ -2028,7 +2178,7 @@
 
         '<div class="mt-3 grid shrink-0 grid-cols-2 gap-2">' +
           '<button data-act="change" class="rounded-2xl bg-slate-100 text-base font-bold text-slate-700" style="min-height:48px">تغییر مبدأ و مقصد</button>' +
-          '<button data-act="refresh" class="rounded-2xl bg-blue-50 text-base font-bold text-blue-700" style="min-height:48px">↻ به‌روزرسانی</button>' +
+          '<button data-act="refresh" class="rounded-2xl bg-brand-50 text-base font-bold text-brand-800" style="min-height:48px">↻ به‌روزرسانی</button>' +
         '</div>' +
         '<button data-act="close" class="mt-2 w-full shrink-0 rounded-2xl bg-slate-800 text-base font-bold text-white" style="min-height:48px">بستن برنامه سفر</button>';
     }
@@ -2264,7 +2414,10 @@
     function refreshPin(e) {
       const el = e.marker.getElement();
       const pin = el && el.querySelector('.bus-pin');
-      if (pin) pin.classList.toggle('off', e.bus.status === 'inactive' || !!e.offline);
+      if (pin) {
+        pin.classList.toggle('off', e.bus.status === 'inactive' || !!e.offline);
+        pin.classList.toggle('live', !!e.live && e.bus.status !== 'inactive');
+      }
     }
 
     function liveAgeMs(e, perfNow) { return e.liveAge0 + (perfNow - e.liveRecvPerf); }
@@ -2494,6 +2647,21 @@
     } else if (!D.stops.length && !D.routes.length && !D.buses.length) {
       showNotice('هنوز داده‌ای ثبت نشده. از «ویرایشگر» ایستگاه، مسیر و اتوبوس اضافه کنید و data.js را دانلود کنید.');
     }
+
+    // ---------- Welcome / About card ----------
+    function showWelcome() { byId('welcome').classList.add('open'); byId('welcomeClose').focus(); }
+    function hideWelcome() {
+      byId('welcome').classList.remove('open');
+      try { localStorage.setItem('zbus_welcome_seen', '1'); } catch (err) {}
+    }
+    byId('welcomeClose').addEventListener('click', hideWelcome);
+    byId('welcome').addEventListener('click', (ev) => { if (ev.target === byId('welcome')) hideWelcome(); });
+    byId('aboutBtn').addEventListener('click', showWelcome);
+    (function () {
+      let seen = false;
+      try { seen = localStorage.getItem('zbus_welcome_seen') === '1'; } catch (err) {}
+      if (!seen) setTimeout(showWelcome, 400);
+    })();
 
     startLive();
   </script>

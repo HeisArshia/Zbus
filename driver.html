@@ -4,13 +4,52 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>زی‌بس | پنل راننده</title>
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0b3d2e">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="زی‌بس">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f2faf6', 100: '#e6f5ef', 200: '#bfe3d4', 400: '#3bb38f',
+              500: '#259373', 600: '#1d7a5f', 700: '#16634c', 800: '#0f4d3a',
+              900: '#0b3d2e', 950: '#06241a'
+            }
+          }
+        }
+      }
+    };
+  </script>
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 
   <style>
+    :root {
+      --z-green-950: #06241a;
+      --z-green-900: #0b3d2e;
+      --z-green-800: #0f4d3a;
+      --z-green-700: #16634c;
+      --z-green-600: #1d7a5f;
+      --z-green-500: #259373;
+      --z-green-400: #3bb38f;
+      --z-green-100: #e6f5ef;
+      --z-green-50:  #f2faf6;
+      --z-danger: #dc2626;
+      /* Shape + elevation language */
+      --z-r-control: 16px;
+      --z-r-card: 20px;
+      --z-r-sheet: 28px;
+      --z-shadow-sm: 0 2px 8px rgba(11, 61, 46, 0.12);
+      --z-shadow-card: 0 2px 10px rgba(11, 61, 46, 0.08);
+      --z-shadow-md: 0 6px 24px rgba(11, 61, 46, 0.14);
+      --z-shadow-sheet: 0 -4px 40px rgba(11, 61, 46, 0.22);
+    }
     html, body {
       margin: 0;
       font-family: 'Vazirmatn', system-ui, sans-serif;
@@ -19,6 +58,18 @@
     }
     input, button, select { font-family: inherit; }
     button, select, a { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid var(--z-green-500); outline-offset: 2px; }
+    .logo-mark {
+      flex: none;
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--z-green-900);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      box-sizing: border-box;
+    }
+    .logo-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .card { border-radius: var(--z-r-card); background: #fff; box-shadow: var(--z-shadow-card); }
     .field {
       width: 100%;
       min-height: 52px;
@@ -29,7 +80,7 @@
       font-size: 18px;
       outline: none;
     }
-    .field:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px #bfdbfe; }
+    .field:focus { border-color: var(--z-green-600); box-shadow: 0 0 0 3px var(--z-green-100); }
     .field:disabled { background: #e2e8f0; color: #64748b; }
     .seg {
       min-height: 56px;
@@ -43,10 +94,10 @@
       line-height: 1.4;
     }
     .seg.on { color: #fff; border-color: transparent; }
-    .seg.on[data-v="to"], .seg.on[data-v="from"], .seg.on[data-v="active"] { background: #2563eb; }
-    .seg.on[data-v="available"] { background: #10b981; }
-    .seg.on[data-v="nearly"], .seg.on[data-v="delayed"] { background: #f59e0b; }
-    .seg.on[data-v="full"] { background: #ef4444; }
+    .seg.on[data-v="to"], .seg.on[data-v="from"], .seg.on[data-v="active"] { background: #0f4d3a; }
+    .seg.on[data-v="available"] { background: #047857; }
+    .seg.on[data-v="nearly"], .seg.on[data-v="delayed"] { background: #b45309; }
+    .seg.on[data-v="full"] { background: #dc2626; }
     .big-btn {
       width: 100%;
       min-height: 84px;
@@ -55,7 +106,7 @@
       font-size: 24px;
       font-weight: 800;
       color: #fff;
-      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.28);
+      box-shadow: 0 8px 22px rgba(11, 61, 46, 0.35);
     }
     .big-btn:disabled { background: #cbd5e1 !important; box-shadow: none; color: #64748b; }
     .pulse { animation: pulse 1.6s ease-in-out infinite; }
@@ -65,16 +116,16 @@
 </head>
 <body style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 130px)">
 
-  <!-- Header -->
-  <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur"
+  <!-- Header (driver cockpit: deep brand green) -->
+  <header class="sticky top-0 z-10 bg-brand-900 text-white shadow-md"
           style="padding-top: env(safe-area-inset-top, 0px)">
     <div class="flex items-center gap-3 px-4 py-3">
-      <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-xl text-white">🚌</div>
+      <div class="logo-mark"><img src="logo.png" alt="لوگوی زی‌بس" width="44" height="44"></div>
       <div class="min-w-0 flex-1">
-        <h1 class="text-lg font-bold leading-tight">پنل راننده زی‌بس</h1>
-        <p class="truncate text-sm text-slate-500">ارسال موقعیت زنده اتوبوس</p>
+        <h1 class="text-lg font-bold leading-tight">پنل راننده</h1>
+        <p class="truncate text-sm text-brand-200">زی‌بس · ارسال موقعیت زنده اتوبوس</p>
       </div>
-      <a href="index.html" class="rounded-xl bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700" style="min-height:44px;display:flex;align-items:center">نقشه</a>
+      <a href="index.html" class="flex items-center rounded-xl bg-white/15 px-3 py-2 text-sm font-bold text-white" style="min-height:44px">نقشه</a>
     </div>
   </header>
 
@@ -84,36 +135,34 @@
     <div id="warnBox" class="space-y-2"></div>
 
     <!-- Live status -->
-    <section class="rounded-2xl bg-white p-4 shadow-sm">
-      <div class="flex items-center justify-between gap-2">
-        <div id="stateBadge" class="rounded-full bg-slate-100 px-3 py-1.5 text-base font-bold text-slate-600">خاموش</div>
-        <div id="speedTxt" class="text-sm text-slate-500"></div>
-      </div>
+    <section class="card p-4">
+      <div id="stateBadge" class="rounded-2xl bg-slate-100 px-4 py-4 text-center text-2xl font-bold text-slate-600">خاموش</div>
+      <div id="speedTxt" class="mt-2 text-center text-sm text-slate-500"></div>
       <div id="gpsLine" class="mt-3 text-lg font-bold text-slate-800">دقت GPS: —</div>
       <div id="gpsWarn" class="mt-2 hidden rounded-xl bg-amber-50 px-3 py-2 text-sm leading-7 text-amber-800"></div>
       <div id="bgWarn" class="mt-2 hidden rounded-xl bg-amber-50 px-3 py-2 text-sm leading-7 text-amber-800"></div>
       <div id="syncLine" class="mt-2 text-base text-slate-600">آخرین ارسال موفق: —</div>
       <div id="netWarn" class="mt-2 hidden rounded-xl bg-red-50 px-3 py-2 text-sm leading-7 text-red-700"></div>
       <div id="wakeLine" class="mt-2 hidden rounded-xl px-3 py-2 text-sm leading-7"></div>
-      <div id="apiInfo" class="mt-3 text-xs text-slate-400" dir="ltr"></div>
+      <div id="apiInfo" class="mt-3 text-xs text-slate-500" dir="ltr"></div>
     </section>
 
     <!-- Bus + PIN -->
-    <section class="rounded-2xl bg-white p-4 shadow-sm">
+    <section class="card p-4">
       <label class="mb-1 block text-base font-medium" for="busSel">اتوبوس</label>
       <select id="busSel" class="field"></select>
 
       <label class="mb-1 mt-4 block text-base font-medium" for="pinInp">رمز راننده</label>
       <div class="flex gap-2">
         <input id="pinInp" class="field flex-1" type="password" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••">
-        <button id="pinEye" type="button" class="shrink-0 rounded-2xl bg-slate-100 text-xl" style="min-width:56px;min-height:52px" aria-label="نمایش رمز">👁</button>
+        <button id="pinEye" type="button" class="shrink-0 rounded-2xl bg-brand-50 text-xl" style="min-width:56px;min-height:52px" aria-label="نمایش رمز">👁</button>
       </div>
       <p class="mt-2 text-sm text-slate-500">رمز در همین گوشی ذخیره می‌شود تا هر بار وارد نکنید.</p>
     </section>
 
     <!-- Direction -->
-    <section class="rounded-2xl bg-white p-4 shadow-sm">
-      <div class="mb-2 text-base font-bold">جهت حرکت</div>
+    <section class="card p-4">
+      <div class="mb-2 text-base font-bold text-brand-900">جهت حرکت</div>
       <div id="modeGrp" class="grid grid-cols-2 gap-2">
         <button class="seg" data-v="to">رفتن به دانشگاه</button>
         <button class="seg" data-v="from">برگشت از دانشگاه</button>
@@ -121,8 +170,8 @@
     </section>
 
     <!-- Occupancy -->
-    <section class="rounded-2xl bg-white p-4 shadow-sm">
-      <div class="mb-2 text-base font-bold">ظرفیت اتوبوس</div>
+    <section class="card p-4">
+      <div class="mb-2 text-base font-bold text-brand-900">ظرفیت اتوبوس</div>
       <div id="occGrp" class="grid grid-cols-3 gap-2">
         <button class="seg" data-v="available">خالی</button>
         <button class="seg" data-v="nearly">تقریباً پر</button>
@@ -131,8 +180,8 @@
     </section>
 
     <!-- Status -->
-    <section class="rounded-2xl bg-white p-4 shadow-sm">
-      <div class="mb-2 text-base font-bold">وضعیت</div>
+    <section class="card p-4">
+      <div class="mb-2 text-base font-bold text-brand-900">وضعیت</div>
       <div id="statGrp" class="grid grid-cols-2 gap-2">
         <button class="seg" data-v="active">فعال</button>
         <button class="seg" data-v="delayed">با تأخیر</button>
@@ -148,7 +197,7 @@
   <div class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 pt-3 backdrop-blur"
        style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px)">
     <div class="mx-auto max-w-xl">
-      <button id="mainBtn" class="big-btn" style="background:#059669">▶ شروع ارسال موقعیت</button>
+      <button id="mainBtn" class="big-btn" style="background:#0f4d3a">▶ شروع ارسال موقعیت</button>
     </div>
   </div>
 
@@ -275,17 +324,23 @@
     }
 
     function renderStatus() {
-      // badge
+      // badge: large, high-contrast driver status
       const badge = $('stateBadge');
+      const base = 'rounded-2xl px-4 py-4 text-center text-2xl font-bold ';
       if (S.stopping) {
-        badge.className = 'rounded-full bg-amber-50 px-3 py-1.5 text-base font-bold text-amber-700';
+        badge.className = base + 'bg-amber-100 text-amber-900';
         badge.textContent = 'در حال پایان سفر…';
       } else if (S.tracking) {
         const live = S.lastOkAt && (Date.now() - S.lastOkAt) < 15000;
-        badge.className = 'rounded-full px-3 py-1.5 text-base font-bold ' + (live ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700');
-        badge.innerHTML = '<span class="pulse">●</span> ' + (live ? 'در حال ارسال موقعیت' : 'در حال اتصال…');
+        if (live) {
+          badge.className = base + 'bg-brand-800 text-white';
+          badge.innerHTML = '<span class="pulse text-brand-400">●</span> در حال ارسال موقعیت';
+        } else {
+          badge.className = base + 'bg-amber-100 text-amber-900';
+          badge.innerHTML = '<span class="pulse">●</span> در حال اتصال…';
+        }
       } else {
-        badge.className = 'rounded-full bg-slate-100 px-3 py-1.5 text-base font-bold text-slate-600';
+        badge.className = base + 'bg-slate-100 text-slate-600';
         badge.textContent = 'خاموش';
       }
 
@@ -294,7 +349,7 @@
       if (S.pos) {
         const acc = Math.round(S.pos.accuracy || 0);
         g.textContent = 'دقت GPS: ' + toFa(acc) + ' متر';
-        g.style.color = acc > WARN_ACCURACY ? '#b45309' : '#047857';
+        g.style.color = acc > WARN_ACCURACY ? '#b45309' : '#0f4d3a';
         $('speedTxt').textContent = (S.pos.speed != null && isFinite(S.pos.speed))
           ? 'سرعت: ' + toFa(Math.round(S.pos.speed * 3.6)) + ' کیلومتر بر ساعت' : '';
       } else {
@@ -328,7 +383,7 @@
       if (!S.tracking) {
         wl.classList.add('hidden');
       } else if (S.wake === 'on') {
-        setBox(wl, true, 'bg-emerald-50 text-emerald-700', '🔆 صفحه روشن می‌ماند. این تب را باز نگه دارید و مرورگر را نبندید.');
+        setBox(wl, true, 'bg-brand-50 text-brand-800', '🔆 صفحه روشن می‌ماند. این تب را باز نگه دارید و مرورگر را نبندید.');
       } else {
         setBox(wl, true, 'bg-amber-50 text-amber-800', '⚠ قفل خودکار صفحه فعال نشد. نمایشگر را خودتان روشن نگه دارید و این تب را باز بگذارید، وگرنه ارسال متوقف می‌شود.');
       }
@@ -347,7 +402,7 @@
         b.textContent = '■ پایان سفر';
       } else {
         b.disabled = cantStart;
-        b.style.background = '#059669';
+        b.style.background = '#0f4d3a';
         b.textContent = '▶ شروع ارسال موقعیت';
       }
     }
