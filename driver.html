@@ -585,11 +585,18 @@
       renderAll();
     }
 
-    // ---------- Controls ----------
-    $('mainBtn').addEventListener('click', () => {
-      if (S.stopping) return;
-      if (S.tracking) stopTracking(true); else startTracking();
-    });
+      // ---------- Controls ----------
+  $('mainBtn').addEventListener('click', () => {
+    if (S.stopping) return;
+    if (S.tracking) {
+      if (confirm('آیا از پایان سفر مطمئن هستید؟')) {
+        stopTracking(true);
+      }
+    } else {
+      startTracking();
+    }
+  });
+
 
     $('busSel').addEventListener('change', () => {
       S.busId = Number($('busSel').value) || 0;
