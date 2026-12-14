@@ -522,7 +522,7 @@ const routes = [
   {
     id: 2,
     name: "آزادی -> دانشگاه (آقای ؟)(؟)",
-    color: "#ec4899",
+    color: "#3b82f6",
     stops: [43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 1],
     path: [
       [30.285971, 57.049781],
@@ -847,7 +847,7 @@ const routes = [
   {
     id: 4,
     name: "باغ‌ملی -> دانشگاه (آقای‌ کارگر)(459)",
-    color: "#10b981",
+    color: "#f59e0b",
     stops: [18, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 1],
     path: [
       [30.292959, 57.06714],
@@ -921,6 +921,11 @@ const routes = [
   }
 ];
 
+// Physical buses. A bus with a lineId LOOPS on that line (see `lines` below):
+// terminal -> university (return route), then university -> terminal (outbound route), then repeats.
+// For these buses `routeId` is only a fallback (use the line's outbound route);
+// `destination` is only used when the bus has no line (old one-route demo).
+// Live GPS keeps working: the driver picks the bus id and the direction (to / from university).
 const buses = [
   {
     id: 1,
@@ -928,15 +933,17 @@ const buses = [
     routeId: 1,
     destination: "آزادی",
     occupancy: "available",
-    status: "active"
+    status: "active",
+    lineId: "azadi"
   },
   {
     id: 2,
     number: "437",
-    routeId: 2,
-    destination: "دانشگاه",
+    routeId: 1,
+    destination: "آزادی",
     occupancy: "available",
-    status: "active"
+    status: "active",
+    lineId: "azadi"
   },
   {
     id: 3,
@@ -944,15 +951,61 @@ const buses = [
     routeId: 3,
     destination: "باغ‌ملی",
     occupancy: "available",
-    status: "active"
+    status: "active",
+    lineId: "riyaziat"
   },
   {
     id: 4,
     number: "459",
-    routeId: 4,
-    destination: "دانشگاه",
+    routeId: 3,
+    destination: "باغ‌ملی",
     occupancy: "available",
-    status: "active"
+    status: "active",
+    lineId: "riyaziat"
+  }
+];
+
+// Lines: 2 physical buses loop on every line, always opposite each other.
+//   outboundRouteId : university -> terminal (مرکزی)      returnRouteId : terminal -> university
+//   terminalStopId  : the مرکزی end-stop (schedule is anchored here)
+//   busIds          : the buses of the line, in order. Bus #1 leaves the terminal at operatingStart,
+//                     bus #2 headwayMin later, and so on; each bus repeats every (number of buses x headwayMin).
+//   headwayMin      : gap between two departures from the terminal (~40)
+//   tripMin         : one-way run time in minutes. A number, or { outbound: 35, return: 32 }.
+//                     Leave it out to estimate from the route length (~20 km/h).
+//   uniLayoverMin   : stop at the university before the next trip (0 = leave at once)
+//   operatingStart / operatingEnd : "HH:MM" Asia/Tehran. No departure after operatingEnd; outside the window buses are inactive.
+// Rest at the terminal is automatic: a bus that finishes early waits for its published departure,
+// a late bus leaves immediately. Resting never moves the published times of the other bus.
+// NOTE: times below are placeholders - replace them with the real timetable.
+const lines = [
+  {
+    id: "azadi",
+    name: "خط آزادی",
+    color: "#3b82f6",
+    outboundRouteId: 1,
+    returnRouteId: 2,
+    terminalStopId: 43,
+    busIds: [1, 2],
+    headwayMin: 40,
+    tripMin: 35,
+    uniLayoverMin: 0,
+    operatingStart: "06:30",
+    operatingEnd: "21:00"
+  },
+  {
+    id: "riyaziat",
+    name: "خط باغ‌ملی",
+    color: "#f59e0b",
+    outboundRouteId: 3,
+    returnRouteId: 4,
+    terminalStopId: 18,
+    busIds: [3, 4],
+    headwayMin: 40,
+    tripMin: 30,
+    uniLayoverMin: 0,
+    operatingStart: "06:30",
+    operatingEnd: "21:00"
   }
 ];
 

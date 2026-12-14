@@ -599,10 +599,115 @@
       places: ((typeof places !== 'undefined' && Array.isArray(places)) ? places : [])
         .filter((q) => q && q.name && isFinite(q.lat) && isFinite(q.lng) && q.lat !== null && q.lng !== null)
     };
+    // Lines (optional): every valid line = outbound route + return route + its physical buses (they loop)
+    const routeOk = (id) => D.routes.some((r) => r.id === id && r.path && r.path.length >= 2);
+    D.lines = (typeof lines !== 'undefined' && Array.isArray(lines))
+      ? lines.filter((l) => l && l.id != null && routeOk(l.outboundRouteId) && routeOk(l.returnRouteId) && Number(l.headwayMin) > 0)
+      : [];
+    D.lines.forEach((l) => {      // both routes of a line share the line colour
+      if (l.color) D.routes.forEach((r) => { if (r.id === l.outboundRouteId || r.id === l.returnRouteId) r.color = l.color; });
+    });
 
     function esc(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+    // ---------- ZBUS schedule engine (the same block lives in index.html and driver.html) ----------
+    // Times are minutes since midnight in Asia/Tehran. Add ?simtime=HH:MM to the URL to test the schedule at another time of day.
+    const ZS = (function () {
+      const FAR = 1e9;
+      let fmt = null;
+      try { fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (err) { fmt = null; }
+      let ds = null, offset = 0;
+
+      function secOfDay(ms) {
+        if (fmt) {
+          const p = {};
+          fmt.formatToParts(new Date(ms)).forEach((x) => { p[x.type] = x.value; });
+          return ((+p.hour) % 24) * 3600 + (+p.minute) * 60 + (+p.second);
+        }
+        const d = new Date(ms + 12600000); // UTC+3:30
+        return d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
+      }
+      function dayStartOf(ms) {
+        if (ds === null || ms < ds || ms >= ds + 864e5) ds = Math.floor(ms / 1000) * 1000 - secOfDay(ms) * 1000;
+        return ds;
+      }
+      function hm(s) {
+        const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(s == null ? '' : s));
+        if (!m) return null;
+        const h = +m[1], n = +m[2];
+        return (h > 23 || n > 59) ? null : h * 60 + n;
+      }
+      function clock(min) {
+        const t = ((Math.round(min) % 1440) + 1440) % 1440;
+        return ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + (t % 60)).slice(-2);
+      }
+      function now() { return Date.now() + offset; }
+      function minOfDay(ms) { return (ms - dayStartOf(ms)) / 60000; }
+
+      // one-way trip minutes: tripMin may be a number or { outbound, return }; empty = estimate from route length (~20 km/h)
+      function tripMin(line, which, lenM) {
+        const v = line.tripMin;
+        const x = Number((v && typeof v === 'object') ? v[which] : v);
+        if (isFinite(x) && x > 0) return x;
+        return Math.max(1, lenM / (20 / 3.6) / 60);
+      }
+      // ordered bus ids of a line (line.busIds first, then any bus whose lineId points here)
+      function lineBusIds(line, buses) {
+        const out = [];
+        (Array.isArray(line.busIds) ? line.busIds : []).forEach((id) => {
+          if (buses.some((b) => b.id === id) && out.indexOf(id) < 0) out.push(id);
+        });
+        buses.filter((b) => b.lineId === line.id && out.indexOf(b.id) < 0).sort((a, b) => a.id - b.id).forEach((b) => out.push(b.id));
+        return out;
+      }
+      // Day plan of one physical bus. leg 'ret' = terminal -> university, leg 'out' = university -> terminal.
+      // segs: kind run | rest | off. A parked bus (rest/off) stands at the START of its next leg.
+      // deps: published departures. Late bus => leaves at once; early bus => waits for the published time.
+      function timeline(line, idx, n, tripRet, tripOut) {
+        const head = Number(line.headwayMin) || 40, loop = n * head;
+        const lay = Math.max(0, Number(line.uniLayoverMin) || 0);
+        const start = hm(line.operatingStart), end = hm(line.operatingEnd);
+        const segs = [], deps = [];
+        if (start === null || end === null || end <= start) {
+          segs.push({ a: -FAR, b: FAR, kind: 'off', leg: 'ret', at: 'M' });
+          return { segs: segs, deps: deps };
+        }
+        let pub = start + idx * head, t = pub;
+        segs.push({ a: -FAR, b: pub > end ? FAR : t, kind: 'off', leg: 'ret', at: 'M' });
+        for (let guard = 0; pub <= end && guard < 200; guard++) {
+          deps.push({ t: t, pub: pub, at: 'M', arr: pub + tripRet });
+          const arrU = t + tripRet;
+          segs.push({ a: t, b: arrU, kind: 'run', leg: 'ret' });
+          const depU = arrU + lay;
+          if (depU > end) { segs.push({ a: arrU, b: FAR, kind: 'off', leg: 'out', at: 'U' }); break; }
+          if (lay > 0) segs.push({ a: arrU, b: depU, kind: 'rest', leg: 'out', at: 'U' });
+          const pubU = pub + tripRet + lay;
+          deps.push({ t: depU, pub: pubU, at: 'U', arr: pubU + tripOut });
+          const arrM = depU + tripOut;
+          segs.push({ a: depU, b: arrM, kind: 'run', leg: 'out' });
+          const nextPub = pub + loop;
+          if (nextPub > end) { segs.push({ a: arrM, b: FAR, kind: 'off', leg: 'ret', at: 'M' }); break; }
+          const nt = Math.max(arrM, nextPub);
+          if (nt > arrM) segs.push({ a: arrM, b: nt, kind: 'rest', leg: 'ret', at: 'M' });
+          pub = nextPub; t = nt;
+        }
+        return { segs: segs, deps: deps };
+      }
+      function segAt(tl, m) {
+        for (let i = 0; i < tl.segs.length; i++) if (m >= tl.segs[i].a && m < tl.segs[i].b) return tl.segs[i];
+        return tl.segs[tl.segs.length - 1];
+      }
+
+      try {
+        const q = new URLSearchParams(location.search).get('simtime');
+        const mm = hm(q);
+        if (mm !== null) offset = dayStartOf(Date.now()) + mm * 60000 - Date.now();
+      } catch (err) {}
+
+      return { now: now, dayStartOf: dayStartOf, minOfDay: minOfDay, hm: hm, clock: clock, tripMin: tripMin, lineBusIds: lineBusIds, timeline: timeline, segAt: segAt };
+    })();
+
     // Readable text color for a route-colored surface (white or near-black)
     function onColor(hex) {
       const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
@@ -812,8 +917,17 @@
       return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
     }
 
+    // Buses of a valid line loop on it; all other buses keep the old one-route demo.
+    const LOOP_INFO = {};
+    D.lines.forEach((l) => {
+      const ids = ZS.lineBusIds(l, D.buses);
+      ids.forEach((id, i) => { if (!LOOP_INFO[id]) LOOP_INFO[id] = { line: l, idx: i, n: ids.length }; });
+    });
     const byRoute = {};
-    D.buses.forEach((b) => { (byRoute[b.routeId] = byRoute[b.routeId] || []).push(b); });
+    D.buses.forEach((b) => {
+      if (LOOP_INFO[b.id]) return;
+      (byRoute[b.routeId] = byRoute[b.routeId] || []).push(b);
+    });
 
     let mode = 'to';
     try { if (localStorage.getItem('zbus_mode') === 'from') mode = 'from'; } catch (err) {}
@@ -879,6 +993,209 @@
     let selectedStop = null;
     let selectedPlace = null;
 
+    // ---------- LOOP-ENGINE START: lines (each physical bus loops university <-> terminal) ----------
+    // Buses that belong to a valid line follow ZS.timeline() when no live driver is connected.
+    // Everything else (buses without a line) keeps the old one-route demo.
+    function loopTl(lp, ds) {
+      if (lp.tlDay !== ds) { lp.tl = ZS.timeline(lp.line, lp.idx, lp.n, lp.tripRet, lp.tripOut); lp.tlDay = ds; }
+      return lp.tl;
+    }
+    function speedOn(e, route) {
+      return e.loop ? (route === e.loop.routeOut ? e.loop.speedOut : e.loop.speedRet) : e.speed;
+    }
+    function setLoopRoute(e, route) {
+      e.route = route;
+      e.track = getTrack(route);
+      if (selected === e) { refreshRoutes(); fillSheet(e); }
+    }
+    // Live bus: pick the leg from the driver's direction; if the GPS is clearly on the other leg, trust the GPS
+    function chooseLoopRoute(e, mode, ll) {
+      const lp = e.loop;
+      const want = mode === 'from' ? lp.routeOut : lp.routeRet;
+      const other = want === lp.routeOut ? lp.routeRet : lp.routeOut;
+      let pick = want;
+      const dw = projectOnTrack(getTrack(want), ll).dist;
+      if (dw > OFFROUTE_M) {
+        const dO = projectOnTrack(getTrack(other), ll).dist;
+        if (dO + 30 < dw && dO <= SNAP_MAX_M) pick = other;
+      }
+      if (pick === e.route) return false;
+      setLoopRoute(e, pick);
+      return true;
+    }
+    // When does a bus that reached the end of a leg at time tMs leave again?
+    function departAfterMs(lp, arrivedRoute, tMs, ds) {
+      const m = (tMs - ds) / 60000;
+      if (arrivedRoute === lp.routeRet) {          // arrived at the university: leave after the layover
+        const dep = m + lp.lay;
+        return dep > lp.end ? null : ds + dep * 60000;
+      }
+      const tl = loopTl(lp, ds);                    // arrived at the terminal: wait for the published time, leave at once if late
+      for (let i = 0; i < tl.deps.length; i++) {
+        const d = tl.deps[i];
+        if (d.at === 'M' && d.pub >= m - lp.loopMin / 2) return ds + Math.max(m, d.pub) * 60000;
+      }
+      return null;
+    }
+    // First time (after afterSec) the bus passes distance d of route rid. Follows the loop, rests included.
+    function loopEta(e, rid, d, nowMs, afterSec) {
+      const lp = e.loop, ds = ZS.dayStartOf(nowMs), tgt = nowMs + (afterSec || 0) * 1000;
+      let route = e.route, s = e.s, t = nowMs, meters = 0, away = 0;
+      if (!e.live && e.state !== 'run') {
+        if (e.nextDepMs == null) return null;
+        t = Math.max(t, e.nextDepMs);
+      }
+      for (let i = 0; i < 8; i++) {
+        const tr = getTrack(route);
+        const spd = (i === 0 && e.live) ? e.speed : speedOn(e, route);
+        if (route.id === rid && d - s >= -15) {
+          const ahead = Math.max(0, d - s), tPass = t + ahead / spd * 1000;
+          if (tPass >= tgt) {
+            const between = tr.stops.filter((x) => x.d > s + 1 && x.d < d - 1).length;
+            return { seconds: (tPass - nowMs) / 1000, meters: meters + ahead, stopsAway: away + between };
+          }
+        }
+        const rest = Math.max(0, tr.L - s);
+        t += rest / spd * 1000;
+        meters += rest;
+        away += tr.stops.filter((x) => x.d > s + 1).length;
+        const dep = departAfterMs(lp, route, t, ds);
+        if (dep == null) return null;
+        t = dep;
+        route = route === lp.routeRet ? lp.routeOut : lp.routeRet;
+        s = 0;
+      }
+      return null;
+    }
+    // Demo bus: place it where the timetable says it is
+    function stepLoop(e, nowMs) {
+      const lp = e.loop;
+      if (e.offline) { e.moving = false; return; }
+      const ds = ZS.dayStartOf(nowMs), m = (nowMs - ds) / 60000;
+      const seg = ZS.segAt(loopTl(lp, ds), m);
+      const route = seg.leg === 'out' ? lp.routeOut : lp.routeRet;
+      if (route !== e.route) setLoopRoute(e, route);
+      e.s = seg.kind === 'run' ? e.track.L * (m - seg.a) / (seg.b - seg.a) : 0;
+      e.speed = speedOn(e, route);
+      e.state = seg.kind;
+      e.nextDepMs = (seg.kind !== 'run' && seg.b < 1e8) ? ds + seg.b * 60000 : null;
+      const parked = e.demoStatus === 'inactive';
+      e.moving = seg.kind === 'run' && !parked;
+      const st = (seg.kind === 'off' || parked) ? 'inactive' : e.demoStatus;
+      if (st !== e.bus.status) { e.bus.status = st; refreshPin(e); if (selected === e) fillSheet(e); }
+      if (e.prevState !== e.state) { e.prevState = e.state; if (selected === e) fillSheet(e); }
+      e.marker.setLatLng(pointAt(e.track, e.s));
+    }
+
+    // ----- schedule texts -----
+    function clk(min) { return toFa(ZS.clock(min)); }
+    function loopTermLabel(lp) { return lp.termStop ? stopLabel(lp.termStop) : 'ایستگاه مرکزی'; }
+    function loopEntries(line) { return busMarkers.filter((x) => x.loop && x.loop.line === line); }
+    // next published departures of a line from the university ('U') or the terminal ('M')
+    function lineDeps(line, at, count, nowMs) {
+      const ds = ZS.dayStartOf(nowMs), m = (nowMs - ds) / 60000, out = [];
+      loopEntries(line).forEach((e) => {
+        loopTl(e.loop, ds).deps.forEach((d) => {
+          if (d.at === at && d.pub >= m - 0.5) out.push({ pub: d.pub, arr: d.arr, num: e.bus.number });
+        });
+      });
+      out.sort((a, b) => a.pub - b.pub);
+      return out.slice(0, count);
+    }
+    function depRowsHtml(line, at, count, nowMs, arrPlace) {
+      const list = lineDeps(line, at, count, nowMs);
+      if (!list.length) return '<div class="mt-1 text-sm text-slate-500">امروز حرکت دیگری نیست.</div>';
+      return '<div class="mt-1 space-y-1">' + list.map((r) =>
+        '<div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-sm">' +
+          '<span class="font-bold text-slate-800">' + clk(r.pub) + '</span>' +
+          '<span class="truncate text-slate-500">اتوبوس ' + esc(toFa(r.num)) + ' · رسیدن به ' + esc(arrPlace) + ' ' + clk(r.arr) + '</span>' +
+        '</div>').join('') + '</div>';
+    }
+    function lineSchedHtml(line, nowMs) {
+      const e = loopEntries(line)[0];
+      if (!e) return '';
+      const lp = e.loop, term = loopTermLabel(lp);
+      return '<div class="text-xs leading-6 text-slate-500">ساعت کاری ' + clk(ZS.hm(line.operatingStart)) + ' تا ' + clk(ZS.hm(line.operatingEnd)) +
+        ' · فاصله حدود ' + toFa(Math.round(Number(line.headwayMin))) + ' دقیقه</div>' +
+        '<div class="mt-2 text-xs font-bold text-slate-500">حرکت از دانشگاه</div>' + depRowsHtml(line, 'U', 4, nowMs, term) +
+        '<div class="mt-2 text-xs font-bold text-slate-500">حرکت از ' + esc(term) + '</div>' + depRowsHtml(line, 'M', 4, nowMs, 'دانشگاه');
+    }
+    // block shown in the stop sheet when the stop is a departure point (university first stop / terminal)
+    function stopSchedHtml(stopId) {
+      const nowMs = ZS.now();
+      let html = '';
+      D.lines.forEach((line) => {
+        const e = loopEntries(line)[0];
+        if (!e) return;
+        const lp = e.loop, term = loopTermLabel(lp);
+        const first = lp.routeOut.stops && lp.routeOut.stops[0];
+        const parts = [];
+        if (first === stopId) parts.push(['U', 'حرکت‌های بعدی از دانشگاه', term]);
+        if (lp.termStop && lp.termStop.id === stopId) parts.push(['M', 'حرکت‌های بعدی از این ایستگاه', 'دانشگاه']);
+        parts.forEach((p) => {
+          html += '<div class="mt-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">' +
+            '<div class="flex items-center gap-2 text-sm font-bold text-slate-700"><span>🕒</span><span class="flex-1">' + p[1] + ' · ' + esc(line.name) + '</span></div>' +
+            depRowsHtml(line, p[0], 3, nowMs, p[2]) + '</div>';
+        });
+      });
+      return html;
+    }
+    // status line of a bus that is not on the road (rest / outside the operating window)
+    function schedNote(e) {
+      if (!e.loop || e.live || e.state === 'run') return null;
+      const lp = e.loop, line = lp.line;
+      const dep = e.nextDepMs != null ? clk(ZS.minOfDay(e.nextDepMs)) : null;
+      if (e.state === 'rest') {
+        const here = e.route === lp.routeOut ? 'دانشگاه' : loopTermLabel(lp);
+        const to = e.route === lp.routeOut ? loopTermLabel(lp) : 'دانشگاه';
+        return { cls: 'bg-amber-50 text-amber-800', text: 'در حال استراحت در ' + here + ' · حرکت بعدی ساعت ' + dep + ' به سمت ' + to };
+      }
+      return { cls: 'bg-slate-100 text-slate-700', text: 'خارج از ساعت کاری · ' + (dep ? 'اولین حرکت امروز ساعت ' + dep : 'سرویس امروز تمام شده') +
+        ' · ساعت کاری ' + clk(ZS.hm(line.operatingStart)) + ' تا ' + clk(ZS.hm(line.operatingEnd)) };
+    }
+    // ---------- LOOP-ENGINE END ----------
+
+    // Create the looping buses (after the shared bus-sheet state exists)
+    D.buses.forEach((b) => {
+      const info = LOOP_INFO[b.id];
+      if (!info) return;
+      const line = info.line;
+      const rOut = D.routes.find((r) => r.id === line.outboundRouteId);
+      const rRet = D.routes.find((r) => r.id === line.returnRouteId);
+      const tOut = getTrack(rOut), tRet = getTrack(rRet);
+      const tripOut = ZS.tripMin(line, 'outbound', tOut.L), tripRet = ZS.tripMin(line, 'return', tRet.L);
+      const endMin = ZS.hm(line.operatingEnd);
+      const termId = D.stops.some((x) => x.id === line.terminalStopId) ? line.terminalStopId : (rOut.stops && rOut.stops[rOut.stops.length - 1]);
+      const lp = {
+        line: line, idx: info.idx, n: info.n, routeOut: rOut, routeRet: rRet, tripOut: tripOut, tripRet: tripRet,
+        speedOut: tOut.L / (tripOut * 60), speedRet: tRet.L / (tripRet * 60),
+        lay: Math.max(0, Number(line.uniLayoverMin) || 0), end: endMin === null ? -1 : endMin,
+        loopMin: info.n * Number(line.headwayMin), periodSec: info.n * Number(line.headwayMin) * 60,
+        termStop: D.stops.find((x) => x.id === termId) || null, tl: null, tlDay: null
+      };
+      const off0 = b.status === 'inactive' ? ' off' : '';
+      const icon = L.divIcon({
+        className: '',
+        html: '<div class="bus-pin' + off0 + '" style="background:' + esc(rRet.color) + ';color:' + onColor(rRet.color) + '">🚌<span>' + esc(toFa(b.number)) + '</span></div>',
+        iconSize: [64, 34],
+        iconAnchor: [32, 17]
+      });
+      const mk = L.marker(pointAt(tRet, 0), { icon: icon, zIndexOffset: 1000 }).addTo(map);
+      const entry = {
+        bus: b, route: rRet, track: tRet, marker: mk, s: 0, dir: 1, speed: lp.speedRet, moving: false,
+        demoSpeed: lp.speedRet, demoOcc: b.occupancy, demoStatus: b.status === 'delayed' ? 'delayed' : (b.status === 'inactive' ? 'inactive' : 'active'),
+        demoMoving: false,
+        live: false, offline: false, glide: null,
+        liveUpdatedAt: null, liveRawS: null, liveOpp: 0, liveSnapped: false,
+        liveAge0: 0, liveRecvPerf: 0, liveAcc: null, offRoute: false,
+        loop: lp, state: 'off', nextDepMs: null, prevState: null
+      };
+      mk.on('click', () => selectBus(entry));
+      busMarkers.push(entry);
+      stepLoop(entry, ZS.now());
+    });
+
+
     function nextStopInfo(e) {
       const st = e.track.stops;
       if (!st.length) return null;
@@ -887,6 +1204,10 @@
       if (e.dir > 0) {
         target = st.find((x) => x.d > e.s + 1);
         if (target) { meters = target.d - e.s; }
+        else if (e.loop) {
+          const ot = getTrack(e.route === e.loop.routeOut ? e.loop.routeRet : e.loop.routeOut).stops;
+          target = ot[0] || st[0]; meters = L - e.s;
+        }
         else { target = st[0]; meters = (L - e.s) + target.d; }
       } else {
         target = st.slice().reverse().find((x) => x.d < e.s - 1);
@@ -909,6 +1230,7 @@
     }
 
     function destFor(e) {
+      if (e.loop) return e.route === e.loop.routeRet ? 'دانشگاه' : loopTermLabel(e.loop);
       const m = e.live ? modeOfDir(e.track, e.dir) : mode;
       if (m === 'to') return e.bus.destination;
       const st = e.track.stops;
@@ -923,6 +1245,7 @@
       return toFa(Math.floor(sec / 60)) + ' دقیقه پیش';
     }
     function busBadgeHtml(e) {
+      if (e.loop && !e.live && !e.offline) return '<span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">طبق برنامه</span>';
       if (e.live) return '<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><span class="live-dot"></span>زنده · GPS</span>';
       if (e.offline) return '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">آفلاین</span>';
       return '<span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">داده آزمایشی</span>';
@@ -931,6 +1254,7 @@
     function isTracked(e) { return e.moving && !(e.live && e.offRoute); }
     function unavailLabel(e) {
       if (e.offline) return 'آفلاین';
+      if (e.loop && !e.live && e.state !== 'run') return 'خارج از ساعت کاری';
       if (e.live && e.offRoute) return 'خارج از مسیر';
       return 'غیرفعال';
     }
@@ -948,13 +1272,24 @@
     }
 
     function updateLive(e) {
-      const info = (e.bus.status === 'inactive' || e.offline || (e.live && e.offRoute)) ? null : nextStopInfo(e);
+      const info = (e.bus.status === 'inactive' || e.offline || (e.live && e.offRoute) || (e.loop && !e.live && e.state !== 'run')) ? null : nextStopInfo(e);
       const ld = byId('liveDest'), ln = byId('liveNext'), le = byId('liveEta');
       if (ld) ld.textContent = destFor(e);
       if (ln) ln.textContent = info ? info.name : '—';
       if (le) le.textContent = info ? fmtEta(info.seconds) : '—';
       const bw = byId('liveBadge');
       if (bw) bw.innerHTML = busBadgeHtml(e);
+      const sl = byId('schedLine');
+      if (sl) {
+        const note = schedNote(e);
+        if (note) { sl.className = 'mt-3 rounded-xl px-3 py-2 text-sm font-medium leading-7 ' + note.cls; sl.textContent = note.text; }
+        else sl.className = 'mt-3 hidden';
+      }
+      const sch = byId('schedList');
+      if (sch && e.loop) {
+        const h = lineSchedHtml(e.loop.line, ZS.now());
+        if (sch._h !== h) { sch._h = h; sch.innerHTML = h; }
+      }
       const la = byId('liveAge');
       if (la) {
         if (e.live) {
@@ -1023,6 +1358,7 @@
         '</div>' +
 
         '<div id="liveAge" class="mt-3 hidden rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"></div>' +
+        '<div id="schedLine" class="mt-3 hidden"></div>' +
 
         '<div class="mt-3 grid grid-cols-2 gap-3">' +
           '<div class="hero-eta px-4 py-3">' +
@@ -1047,7 +1383,10 @@
             '</div>' +
             '<div class="mt-2 flex gap-1.5" dir="rtl">' + bars + '</div>' +
           '</div>' +
-        '</div>';
+        '</div>' +
+        (e.loop ? '<details class="mt-3 rounded-2xl border border-slate-200 bg-white px-4">' +
+          '<summary class="flex items-center gap-2 py-3 text-sm font-bold text-slate-700"><span>🕒</span><span class="flex-1">برنامه حرکت · ' + esc(e.loop.line.name) + '</span><span class="chev text-slate-400">‹</span></summary>' +
+          '<div id="schedList" class="pb-3"></div></details>' : '');
 
       document.getElementById('sheetClose').addEventListener('click', closeSheet);
       updateLive(e);
@@ -1056,7 +1395,23 @@
     // ---------- Station / Place info helpers ----------
     function arrivalsForStop(stopId) {
       const active = [], inactive = [];
+      const nowMs = ZS.now();
       busMarkers.forEach((e) => {
+        if (e.loop) {      // looping bus: it will pass this stop on whichever route of its line serves it
+          let best = null, serves = false;
+          [e.loop.routeRet, e.loop.routeOut].forEach((r) => {
+            const x = getTrack(r).stops.find((q) => q.stop.id === stopId);
+            if (!x) return;
+            serves = true;
+            if ((!e.live && e.state === 'off') || (e.live && e.offRoute)) return;
+            const eta = loopEta(e, r.id, x.d, nowMs, 0);
+            if (eta && (!best || eta.seconds < best.seconds)) best = { seconds: eta.seconds, meters: eta.meters, stopsAway: eta.stopsAway, route: r };
+          });
+          if (!serves) return;
+          if (best) active.push({ e: e, route: best.route, seconds: best.seconds, meters: best.meters, stopsAway: best.stopsAway });
+          else inactive.push({ e: e, route: e.route, seconds: Infinity, meters: 0, stopsAway: 0 });
+          return;
+        }
         const stList = e.track.stops;
         const idx = stList.findIndex((x) => x.stop.id === stopId);
         if (idx < 0) return;
@@ -1232,6 +1587,7 @@
         '</div>' +
 
         '<div id="stopArrivalsBox">' + renderStopArrivalsHtml(s.id) + '</div>' +
+        '<div id="stopSchedBox">' + stopSchedHtml(s.id) + '</div>' +
 
         (routesDetailHtml ? '<div class="mt-3"><div class="text-xs font-bold text-slate-500">مسیرها و ایستگاه‌ها</div>' + routesDetailHtml + '</div>' : '');
 
@@ -1286,6 +1642,11 @@
     function updateStopLive() {
       const targetStopId = selectedStop ? selectedStop.id : (selectedPlace ? (nearestStopTo(selectedPlace.lat, selectedPlace.lng) || {}).stop?.id : null);
       if (!targetStopId) return;
+      const sb = byId('stopSchedBox');
+      if (sb && selectedStop) {
+        const h = stopSchedHtml(selectedStop.id);
+        if (sb._h !== h) { sb._h = h; sb.innerHTML = h; }
+      }
       const { active } = arrivalsForStop(targetStopId);
       const sig = stopSig(targetStopId);
       if (sig !== lastFastBusId) {
@@ -1440,9 +1801,11 @@
     function frame(now) {
       const dt = Math.min(0.1, (now - lastT) / 1000);
       lastT = now;
+      const tNow = ZS.now();
 
       busMarkers.forEach((e) => {
         if (e.live) { stepLive(e, now); return; }
+        if (e.loop) { stepLoop(e, tNow); return; }
         if (!e.moving) return;
         e.s += e.dir * e.speed * dt;
         const L = e.track.L;
@@ -1487,7 +1850,7 @@
       if (m === mode) return;
       mode = m;
       try { localStorage.setItem('zbus_mode', m); } catch (err) {}
-      busMarkers.forEach((e) => { if (!e.live) e.dir = dirFor(e.track); });
+      busMarkers.forEach((e) => { if (!e.live && !e.loop) e.dir = dirFor(e.track); });
       paintMode();
       if (selected) updateLive(selected);
       if (selectedStop) fillStopSheet(selectedStop);
@@ -1511,6 +1874,14 @@
     function activeRoutes() {
       const m = {};
       busMarkers.forEach((e) => {
+        if (e.loop) {      // looping bus serves both routes of its line (resting buses count, off-duty ones do not)
+          if (!e.live && e.state === 'off') return;
+          if (e.live && e.offRoute) return;
+          [e.loop.routeRet, e.loop.routeOut].forEach((r) => {
+            (m[r.id] = m[r.id] || { route: r, track: getTrack(r), buses: [], dir: 1 }).buses.push(e);
+          });
+          return;
+        }
         if (!e.moving) return;
         if (e.live && e.dir !== dirFor(e.track)) return; // live bus heading the other way
         if (e.live && e.offRoute) return;                 // live bus far from its route: ETA unreliable
@@ -1527,11 +1898,20 @@
       return m / e.speed;
     }
 
-    function nextBus(buses, d, tSec) {
+    function nextBus(buses, d, tSec, rid) {
       let best = null;
+      const nowMs = ZS.now();
       buses.forEach((e) => {
-        const period = e.track.L / e.speed;
-        let w = reachSec(e, d) - tSec;
+        let period, w;
+        if (e.loop) {
+          const r = loopEta(e, rid, d, nowMs, tSec);
+          if (!r) return;
+          period = e.loop.periodSec;
+          w = r.seconds - tSec;
+        } else {
+          period = e.track.L / e.speed;
+          w = reachSec(e, d) - tSec;
+        }
         while (w < 0) w += period;
         if (!best || w < best.wait) best = { e: e, wait: w };
       });
@@ -1574,12 +1954,12 @@
             if (w1 > MAX_WALK_M || w2 > MAX_WALK_M) continue;
             const rideM = Math.abs(sj.d - si.d);
             if (rideM < 1) continue;
-            const nb = nextBus(rc.buses, si.d, (w1 / WALK_M_PER_MIN) * 60);
+            const nb = nextBus(rc.buses, si.d, (w1 / WALK_M_PER_MIN) * 60, rc.route.id);
             if (!nb) continue;
             const legs = [
               walkLeg(O, stopEnd(si.stop)),
               waitLeg(rc, si.stop, nb),
-              rideLeg(rc, nb.e, st, i, j, rideM, rideM / nb.e.speed),
+              rideLeg(rc, nb.e, st, i, j, rideM, rideM / speedOn(nb.e, rc.route)),
               walkLeg(stopEnd(sj.stop), Dn)
             ];
             const tot = sumMin(legs);
@@ -1613,18 +1993,18 @@
                 if (w2 > MAX_WALK_M) continue;
                 const ride1M = Math.abs(sk.d - si.d), ride2M = Math.abs(sj.d - st2.d);
                 if (ride1M < 1 || ride2M < 1) continue;
-                const nb1 = nextBus(r1.buses, si.d, (w1 / WALK_M_PER_MIN) * 60);
+                const nb1 = nextBus(r1.buses, si.d, (w1 / WALK_M_PER_MIN) * 60, r1.route.id);
                 if (!nb1) continue;
-                const tArr = (w1 / WALK_M_PER_MIN) * 60 + nb1.wait + ride1M / nb1.e.speed + (tw / WALK_M_PER_MIN) * 60;
-                const nb2 = nextBus(r2.buses, st2.d, tArr);
+                const tArr = (w1 / WALK_M_PER_MIN) * 60 + nb1.wait + ride1M / speedOn(nb1.e, r1.route) + (tw / WALK_M_PER_MIN) * 60;
+                const nb2 = nextBus(r2.buses, st2.d, tArr, r2.route.id);
                 if (!nb2) continue;
                 const legs = [
                   walkLeg(O, stopEnd(si.stop)),
                   waitLeg(r1, si.stop, nb1),
-                  rideLeg(r1, nb1.e, a, i, k, ride1M, ride1M / nb1.e.speed),
+                  rideLeg(r1, nb1.e, a, i, k, ride1M, ride1M / speedOn(nb1.e, r1.route)),
                   walkLeg(stopEnd(sk.stop), stopEnd(st2.stop)),
                   waitLeg(r2, st2.stop, nb2),
-                  rideLeg(r2, nb2.e, b, t, j, ride2M, ride2M / nb2.e.speed),
+                  rideLeg(r2, nb2.e, b, t, j, ride2M, ride2M / speedOn(nb2.e, r2.route)),
                   walkLeg(stopEnd(sj.stop), Dn)
                 ];
                 const tot = sumMin(legs);
@@ -2426,7 +2806,7 @@
     function demoPolicy(e) {
       if (e.live) return;
       if (LIVE.url && !LIVE.fallbackToDemo && LIVE.polled) { e.moving = false; e.offline = true; }
-      else { e.moving = e.demoMoving; e.offline = false; }
+      else { if (!e.loop) e.moving = e.demoMoving; e.offline = false; }
       refreshPin(e);
     }
 
@@ -2436,7 +2816,7 @@
       e.bus.occupancy = e.demoOcc;
       e.bus.status = e.demoStatus;
       e.speed = e.demoSpeed;
-      e.dir = dirFor(e.track);
+      e.dir = e.loop ? 1 : dirFor(e.track);
       demoPolicy(e);
       if (selected === e) fillSheet(e);
     }
@@ -2453,8 +2833,10 @@
       e.liveRecvPerf = perfNow;
       if (!first && rec.updatedAt === e.liveUpdatedAt) return true; // same record polled again
 
-      const prevS = e.liveRawS, prevT = e.liveUpdatedAt;
+      const routeChanged = (e.loop && !poor) ? chooseLoopRoute(e, rec.mode, [lat, lng]) : false;
+      const prevS = routeChanged ? null : e.liveRawS, prevT = e.liveUpdatedAt;
       e.live = true;
+      e.state = 'run';
       e.offline = false;
       e.liveUpdatedAt = rec.updatedAt;
       e.liveAcc = acc;
@@ -2474,14 +2856,14 @@
         const snapped = pr.dist <= SNAP_MAX_M;
 
         // Direction: the driver's own mode, unless real movement along the route clearly disagrees
-        const baseDir = dirForMode(e.track, rec.mode === 'from' ? 'from' : 'to');
-        if (!first && prevS != null && snapped && (acc == null || acc <= MOVE_ACC_MAX_M)) {
+        const baseDir = e.loop ? 1 : dirForMode(e.track, rec.mode === 'from' ? 'from' : 'to');
+        if (!e.loop && !first && prevS != null && snapped && (acc == null || acc <= MOVE_ACC_MAX_M)) {
           const ds = pr.s - prevS;
           if (Math.abs(ds) >= MOVE_DIR_MIN_M) {
             e.liveOpp = ((ds > 0 ? 1 : -1) !== baseDir) ? (e.liveOpp || 0) + 1 : 0;
           }
         }
-        e.dir = (e.liveOpp || 0) >= 2 ? -baseDir : baseDir;
+        e.dir = e.loop ? 1 : ((e.liveOpp || 0) >= 2 ? -baseDir : baseDir);
 
         // Speed (m/s) for ETAs: GPS speed, else distance between fixes, else demo speed
         let cand = (rec.speed != null && isFinite(Number(rec.speed))) ? Number(rec.speed) : null;
@@ -2495,7 +2877,7 @@
 
         // Position: jump on first fix, afterwards glide smoothly to the new fix
         const toLL = snapped ? pointAt(e.track, pr.s) : [lat, lng];
-        if (first) {
+        if (first || routeChanged) {
           e.s = pr.s;
           e.marker.setLatLng(toLL);
           e.glide = null;

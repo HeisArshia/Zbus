@@ -28,10 +28,6 @@
   </script>
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 
-  <!-- Leaflet (CDN) - used by the tap-on-map picker -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
   <style>
     :root {
       --z-green-950: #06241a;
@@ -86,42 +82,7 @@
     .card { border-radius: var(--z-r-card); background: #fff; box-shadow: var(--z-shadow-card); }
     .sheet-enter { animation: up .22s ease-out; }
     @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-    /* Advanced (collapsible) block in the route form */
-    details.adv > summary { list-style: none; cursor: pointer; min-height: 48px; display: flex; align-items: center; }
-    details.adv > summary::-webkit-details-marker { display: none; }
-    details.adv .chev { display: inline-block; transition: transform .2s ease; color: #94a3b8; }
-    details.adv[open] .chev { transform: rotate(90deg); }
-
-    /* Full-screen map picker */
-    #mapPicker { overscroll-behavior: contain; }
-    #mpMap { background: #e2e8f0; }
-    #mpMap.leaflet-container { font-family: 'Vazirmatn', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
-    .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
-    .mp-pin {
-      width: 36px; height: 36px; border-radius: 50%;
-      background: var(--z-green-800); border: 3px solid #fff;
-      box-shadow: 0 3px 10px rgba(11, 61, 46, 0.5);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 18px; box-sizing: border-box;
-    }
-    .mp-vtx-hit { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
-    .mp-vtx {
-      width: 28px; height: 28px; border-radius: 50%;
-      border: 3px solid #fff; color: #fff;
-      font-size: 12px; font-weight: 700; line-height: 1;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.45);
-      display: flex; align-items: center; justify-content: center; box-sizing: border-box;
-    }
-    .mp-vtx.last { width: 34px; height: 34px; font-size: 14px; box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.45); }
-    .mp-ref { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid #64748b; box-sizing: border-box; }
-    .leaflet-tooltip.mp-tip {
-      direction: rtl; font-family: 'Vazirmatn', system-ui, sans-serif;
-      font-size: 12px; font-weight: 500; color: #1e293b;
-      border: none; border-radius: 8px; padding: 2px 8px;
-      box-shadow: 0 2px 8px rgba(30, 41, 59, 0.2);
-    }
-    @media (prefers-reduced-motion: reduce) { .sheet-enter { animation: none; } details.adv .chev { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .sheet-enter { animation: none; } }
   </style>
 </head>
 <body style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 130px)">
@@ -139,10 +100,11 @@
     </div>
 
     <!-- Tabs -->
-    <div class="grid grid-cols-4 gap-1.5 px-3 pb-3">
+    <div class="grid grid-cols-5 gap-1.5 px-3 pb-3">
       <button data-tab="stops" class="rounded-xl py-2 text-base font-bold"></button>
       <button data-tab="routes" class="rounded-xl py-2 text-base font-bold"></button>
       <button data-tab="buses" class="rounded-xl py-2 text-base font-bold"></button>
+      <button data-tab="lines" class="rounded-xl py-2 text-base font-bold"></button>
       <button data-tab="places" class="rounded-xl py-2 text-base font-bold"></button>
     </div>
   </header>
@@ -215,37 +177,8 @@
 
   <!-- Toast -->
   <div id="toast" class="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 opacity-0 transition-opacity"
-       style="z-index:80; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px)">
+       style="bottom: calc(env(safe-area-inset-bottom, 0px) + 90px)">
     <div id="toastText" class="rounded-2xl bg-brand-900 px-4 py-3 text-base text-white shadow-lg"></div>
-  </div>
-
-  <!-- Full-screen map picker (stop / place point, route path) -->
-  <div id="mapPicker" class="fixed inset-0 flex-col bg-white" style="display:none; z-index:60" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
-    <div class="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 pb-3"
-         style="padding-top: calc(env(safe-area-inset-top, 0px) + 12px)">
-      <div class="min-w-0 flex-1">
-        <h3 id="mpTitle" class="truncate text-lg font-bold leading-tight text-brand-900"></h3>
-        <p id="mpHint" class="text-sm leading-6 text-slate-600"></p>
-      </div>
-      <button data-mp="cancel" aria-label="بستن نقشه" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">✕</button>
-    </div>
-
-    <div class="relative min-h-0 flex-1">
-      <div id="mpMap" style="position:absolute; inset:0; direction:ltr"></div>
-    </div>
-
-    <div id="mpPanel" class="shrink-0 border-t border-slate-200 bg-white px-4 pt-3"
-         style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px)">
-      <div id="mpInfo" class="rounded-xl bg-slate-50 px-3 py-2 text-center text-base font-medium leading-7 text-slate-700"></div>
-      <div class="mt-2 grid grid-cols-2 gap-2">
-        <button id="mpUndo" data-mp="undo" class="items-center justify-center rounded-2xl bg-slate-100 py-3 text-base font-bold text-slate-700 active:bg-slate-200 disabled:opacity-40" style="min-height:48px">↶ برگرداندن آخرین نقطه</button>
-        <button id="mpLocate" data-mp="locate" class="rounded-2xl bg-brand-50 py-3 text-base font-bold text-brand-800 active:bg-brand-100" style="min-height:48px">📡 موقعیت من</button>
-      </div>
-      <div class="mt-3 grid grid-cols-2 gap-3">
-        <button data-mp="cancel" class="rounded-2xl bg-slate-100 py-3 text-lg font-bold text-slate-700" style="min-height:52px">انصراف</button>
-        <button id="mpOk" data-mp="ok" class="rounded-2xl bg-brand-800 py-3 text-lg font-bold text-white shadow-sm active:bg-brand-900 disabled:opacity-40" style="min-height:52px" disabled>تأیید</button>
-      </div>
-    </div>
   </div>
 
   <!-- Data -->
@@ -267,10 +200,38 @@
       };
     }
     const baseLive = normLive(typeof liveConfig !== 'undefined' ? liveConfig : null);
+    // Lines (2 buses loop on each line). Unknown / future fields are copied through untouched so a download never drops them.
+    function normLines(arr) {
+      const num = (v, d, min) => { const n = Number(v); return (isFinite(n) && n >= min) ? n : d; };
+      return (Array.isArray(arr) ? arr : []).filter((l) => l && typeof l === 'object' && l.id != null).map((l) => {
+        const o = Object.assign({}, l);
+        o.id = String(l.id);
+        o.name = (typeof l.name === 'string' && l.name) ? l.name : o.id;
+        o.color = (typeof l.color === 'string' && l.color) ? l.color : '#3b82f6';
+        o.outboundRouteId = Number(l.outboundRouteId);
+        o.returnRouteId = Number(l.returnRouteId);
+        if (l.terminalStopId != null && l.terminalStopId !== '' && isFinite(Number(l.terminalStopId))) o.terminalStopId = Number(l.terminalStopId);
+        else delete o.terminalStopId;
+        o.busIds = (Array.isArray(l.busIds) ? l.busIds : []).map(Number).filter((n) => isFinite(n));
+        o.headwayMin = num(l.headwayMin, 40, 1);
+        o.uniLayoverMin = num(l.uniLayoverMin, 0, 0);
+        o.operatingStart = typeof l.operatingStart === 'string' ? l.operatingStart : '06:30';
+        o.operatingEnd = typeof l.operatingEnd === 'string' ? l.operatingEnd : '21:00';
+        const t = l.tripMin;
+        if (t && typeof t === 'object') {
+          const x = {};
+          ['outbound', 'return'].forEach((k) => { const n = Number(t[k]); if (isFinite(n) && n > 0) x[k] = n; });
+          if (Object.keys(x).length) o.tripMin = x; else delete o.tripMin;
+        } else if (t !== null && t !== '' && t !== undefined && isFinite(Number(t)) && Number(t) > 0) o.tripMin = Number(t);
+        else delete o.tripMin;
+        return o;
+      });
+    }
+    const baseLines = normLines(typeof lines !== 'undefined' ? lines : []);
 
     const baseData = dataLoaded
-      ? { stops: stops, routes: routes, buses: buses, places: (typeof places !== 'undefined' && Array.isArray(places)) ? places : [], live: baseLive }
-      : { stops: [], routes: [], buses: [], places: [], live: baseLive };
+      ? { stops: stops, routes: routes, buses: buses, places: (typeof places !== 'undefined' && Array.isArray(places)) ? places : [], lines: baseLines, live: baseLive }
+      : { stops: [], routes: [], buses: [], places: [], lines: [], live: baseLive };
     const uni = (typeof university !== 'undefined')
       ? university
       : { name: "دانشگاه آزاد کرمان", lat: 30.28, lng: 57.05 };
@@ -301,7 +262,7 @@
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
         const p = JSON.parse(saved);
-        data = { stops: p.stops || [], routes: p.routes || [], buses: p.buses || [], places: p.places || (baseData.places || []), live: normLive(p.live || baseData.live) };
+        data = { stops: p.stops || [], routes: p.routes || [], buses: p.buses || [], places: p.places || (baseData.places || []), lines: Array.isArray(p.lines) ? normLines(p.lines) : clone(baseData.lines || []), live: normLive(p.live || baseData.live) };
       } else {
         const oldStops = localStorage.getItem(OLD_STOPS_KEY);
         if (oldStops) data.stops = JSON.parse(oldStops);
@@ -349,10 +310,6 @@
 
     function toast(msg) {
       $('toastText').textContent = msg;
-      const pickerOpen = $('mapPicker').style.display !== 'none';
-      $('toast').style.bottom = pickerOpen
-        ? ($('mpPanel').offsetHeight + 12) + 'px'
-        : 'calc(env(safe-area-inset-bottom, 0px) + 90px)';
       $('toast').style.opacity = '1';
       clearTimeout(toast._t);
       toast._t = setTimeout(() => { $('toast').style.opacity = '0'; }, 2200);
@@ -363,6 +320,7 @@
       stops:  { label: 'ایستگاه‌ها', add: '+ ایستگاه جدید', empty: 'هنوز ایستگاهی ثبت نشده.<br>با دکمه «ایستگاه جدید» شروع کنید.' },
       routes: { label: 'مسیرها',     add: '+ مسیر جدید',   empty: 'هنوز مسیری ثبت نشده.<br>ابتدا ایستگاه‌ها را بسازید، سپس مسیر اضافه کنید.' },
       buses:  { label: 'اتوبوس‌ها',  add: '+ اتوبوس جدید', empty: 'هنوز اتوبوسی ثبت نشده.<br>ابتدا یک مسیر بسازید، سپس اتوبوس اضافه کنید.' },
+      lines:  { label: 'خط‌ها',      add: '+ خط جدید',     empty: 'هنوز خطی ثبت نشده.<br>هر خط دو مسیر (رفت و برگشت) و اتوبوس‌هایی دارد که بین دانشگاه و مرکزی رفت‌وبرگشت می‌کنند.' },
       places: { label: 'مکان‌ها',    add: '+ مکان جدید',   empty: 'هنوز مکانی ثبت نشده.<br>مکان‌هایی مثل خوابگاه، دانشکده یا کتابخانه را اضافه کنید.' }
     };
 
@@ -371,7 +329,7 @@
         const k = b.dataset.tab;
         const n = (data[k] || []).length;
         b.textContent = TAB_INFO[k].label + (n ? ' (' + toFa(n) + ')' : '');
-        b.className = 'rounded-xl px-1 py-2 text-sm font-bold leading-5 ' +
+        b.className = 'rounded-xl px-0.5 py-2 text-xs font-bold leading-5 ' +
           (k === tab ? 'bg-brand-800 text-white shadow-sm' : 'bg-slate-100 text-slate-600');
         b.style.minHeight = '44px';
       });
@@ -414,6 +372,27 @@
             </div>
             ${cardButtons('route', r.id)}
           </div>`).join('');
+      } else if (tab === 'lines') {
+        html = data.lines.map((l) => {
+          const ro = routeById(l.outboundRouteId), rr = routeById(l.returnRouteId);
+          const chips = (l.busIds || []).map((id) => {
+            const b = data.buses.find((x) => x.id === id);
+            return '<span class="rounded-lg bg-slate-100 px-2 py-1 text-sm text-slate-600">اتوبوس ' + esc(toFa(b ? b.number : '؟')) + '</span>';
+          }).join('') || '<span class="rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-700">بدون اتوبوس</span>';
+          return `
+          <div class="card p-4">
+            <div class="flex items-start gap-3">
+              <div class="mt-1 h-8 w-8 shrink-0 rounded-xl" style="background:${esc(l.color)}"></div>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-lg font-bold">${esc(l.name)}</div>
+                <div class="text-sm leading-6 text-slate-500">${esc(toFa(l.operatingStart))} تا ${esc(toFa(l.operatingEnd))} · هر ${toFa(l.headwayMin)} دقیقه</div>
+                <div class="text-sm leading-6 text-slate-600">رفت: ${ro ? esc(ro.name) : '؟'}<br>برگشت: ${rr ? esc(rr.name) : '؟'}</div>
+                <div class="mt-2 flex flex-wrap gap-2">${chips}</div>
+              </div>
+            </div>
+            ${cardButtons('line', l.id)}
+          </div>`;
+        }).join('');
       } else if (tab === 'places') {
         html = data.places.map((q) => `
           <div class="card p-4">
@@ -440,6 +419,7 @@
                 <div class="mt-2 flex flex-wrap gap-2">
                   <span class="rounded-lg px-2 py-1 text-sm ${OCC_STYLE[b.occupancy] || 'bg-slate-100 text-slate-600'}">${OCC[b.occupancy] || b.occupancy}</span>
                   <span class="rounded-lg bg-slate-100 px-2 py-1 text-sm text-slate-600">${STATUS[b.status] || esc(b.status)}</span>
+                  ${b.lineId ? '<span class="rounded-lg bg-brand-50 px-2 py-1 text-sm text-brand-800">🔁 ' + esc((data.lines.find((l) => l.id === b.lineId) || {}).name || b.lineId) + '</span>' : ''}
                 </div>
               </div>
             </div>
@@ -576,10 +556,7 @@
         <button data-act="save" class="rounded-2xl bg-brand-800 py-3 text-lg font-bold text-white shadow-sm active:bg-brand-900" style="min-height:52px">ذخیره</button>
       </div>`;
     const LABEL = 'mb-1 mt-4 block text-base font-medium';
-    const GPS_BTN = `<div class="mt-3 grid grid-cols-1 gap-2">
-        <button data-act="pick-point" class="w-full rounded-2xl bg-brand-800 py-3 text-base font-bold text-white shadow-sm active:bg-brand-900" style="min-height:52px">🗺 انتخاب از روی نقشه</button>
-        <button data-act="fill-gps" class="w-full rounded-2xl bg-brand-50 py-3 text-base font-bold text-brand-800 active:bg-brand-100" style="min-height:48px">📡 گرفتن موقعیت فعلی من</button>
-      </div>`;
+    const GPS_BTN = `<button data-act="fill-gps" class="mt-3 w-full rounded-2xl bg-brand-50 py-3 text-base font-bold text-brand-800 active:bg-brand-100" style="min-height:48px">📡 گرفتن موقعیت فعلی من</button>`;
     const PLACE_ICONS = [
       ['🏫', 'دانشکده'], ['🏠', 'خوابگاه'], ['📚', 'کتابخانه'], ['🍽', 'سلف / رستوران'],
       ['🏥', 'درمانگاه'], ['⚽', 'ورزشگاه'], ['🕌', 'نمازخانه'], ['📍', 'سایر']
@@ -711,27 +688,14 @@
           <button data-act="rs-add" class="rounded-2xl bg-brand-50 px-4 text-base font-bold text-brand-800 active:bg-brand-100">افزودن</button>
         </div>` : `<p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-800">ابتدا از بخش «ایستگاه‌ها» ایستگاه اضافه کنید.</p>`}
 
-        <label class="${LABEL}">مسیر روی نقشه</label>
-        <button data-act="pick-path" class="w-full rounded-2xl bg-brand-800 py-3 text-base font-bold text-white shadow-sm active:bg-brand-900" style="min-height:52px">🗺 رسم و ویرایش مسیر روی نقشه</button>
-        <p id="pathCount" class="mt-2 text-sm leading-6 text-slate-600"></p>
-
-        <details class="adv mt-3 rounded-2xl border border-slate-200 bg-white px-3">
-          <summary class="gap-2 text-sm font-bold text-slate-700">
-            <span class="flex-1">پیشرفته: ویرایش متنی نقاط مسیر</span>
-            <span class="chev">‹</span>
-          </summary>
-          <div class="pb-3">
-            <label class="mb-1 mt-1 block text-sm font-medium" for="fPath">هر خط یک نقطه: عرض، طول</label>
-            <textarea id="fPath" class="field" dir="ltr" rows="6" placeholder="30.280, 57.050&#10;30.282, 57.047">${esc(pathText)}</textarea>
-            <button data-act="path-from-stops" class="mt-2 w-full rounded-2xl bg-slate-100 py-3 text-base font-bold text-slate-700 active:bg-slate-200" style="min-height:48px">
-              ساخت مسیر از روی ایستگاه‌ها
-            </button>
-          </div>
-        </details>
+        <label class="${LABEL}" for="fPath">مسیر روی نقشه (هر خط یک نقطه: عرض، طول)</label>
+        <textarea id="fPath" class="field" dir="ltr" rows="6" placeholder="30.280, 57.050&#10;30.282, 57.047">${esc(pathText)}</textarea>
+        <button data-act="path-from-stops" class="mt-2 w-full rounded-2xl bg-slate-100 py-3 text-base font-bold text-slate-700 active:bg-slate-200" style="min-height:48px">
+          ساخت مسیر از روی ایستگاه‌ها
+        </button>
         ${FORM_BUTTONS}`);
       renderSwatches();
       renderRouteStops();
-      updatePathCount();
     }
 
     function renderSwatches() {
@@ -765,7 +729,6 @@
         .map((s) => s.lat + ', ' + s.lng);
       if (!pts.length) return formError('ابتدا ایستگاه‌های مسیر را انتخاب کنید.');
       $('fPath').value = pts.join('\n');
-      updatePathCount();
       $('fErr').classList.add('hidden');
       toast('مسیر از روی ایستگاه‌ها ساخته شد');
     }
@@ -782,8 +745,6 @@
         const lat = parseNum(parts[0]);
         const lng = parseNum(parts[1]);
         if (parts.length !== 2 || isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-          const adv = $('fPath').closest('details');
-          if (adv) adv.open = true;
           return formError('خط ' + toFa(i + 1) + ' در مسیر نقشه درست نیست. فرمت: عرض، طول');
         }
         path.push([lat, lng]);
@@ -853,6 +814,166 @@
       return true;
     }
 
+    // ---------- Line form ----------
+    function normTime(v) {
+      const t = String(v || '').trim().replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[:٫.]/g, ':');
+      const m = /^(\d{1,2}):(\d{2})$/.exec(t);
+      if (!m || +m[1] > 23 || +m[2] > 59) return null;
+      return ('0' + m[1]).slice(-2) + ':' + m[2];
+    }
+    function openLineForm(id) {
+      if (data.routes.length < 2) {
+        openSheet(`
+          <h3 class="mb-2 text-xl font-bold text-brand-900">ابتدا دو مسیر بسازید</h3>
+          <p class="mb-5 text-base leading-7 text-slate-600">هر خط یک مسیر رفت (دانشگاه به مرکزی) و یک مسیر برگشت (مرکزی به دانشگاه) دارد. از بخش «مسیرها» آن‌ها را اضافه کنید.</p>
+          <button data-act="cancel" class="w-full rounded-2xl bg-brand-800 py-3 text-lg font-bold text-white" style="min-height:52px">باشه</button>`);
+        return;
+      }
+      editingId = id;
+      const l = id == null ? null : data.lines.find((x) => x.id === id);
+      formColor = l ? l.color : COLORS[data.lines.length % COLORS.length];
+      const tm = l ? l.tripMin : null;
+      const tOut = (tm && typeof tm === 'object') ? tm.outbound : tm;
+      const tRet = (tm && typeof tm === 'object') ? tm.return : tm;
+      const routeOpts = (cur) => data.routes.map((r) => `<option value="${r.id}" ${r.id === cur ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+      const stopOpts = '<option value="">خودکار (آخرین ایستگاه مسیر رفت)</option>' +
+        data.stops.map((s) => `<option value="${s.id}" ${l && l.terminalStopId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+      const busChecks = data.buses.length ? data.buses.map((b) => `
+        <label class="flex items-center gap-3 rounded-2xl bg-slate-50 px-3 py-3" style="min-height:48px">
+          <input type="checkbox" data-lbus="${b.id}" class="h-6 w-6 shrink-0" style="accent-color:#0f4d3a" ${l && (l.busIds || []).includes(b.id) ? 'checked' : ''}>
+          <span class="text-base">اتوبوس ${esc(b.number)}</span>
+        </label>`).join('') : '<p class="rounded-xl bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-800">ابتدا از بخش «اتوبوس‌ها» اتوبوس اضافه کنید.</p>';
+      const secondRoute = data.routes[1] ? data.routes[1].id : data.routes[0].id;
+      openSheet(`
+        <h3 class="mb-2 text-xl font-bold text-brand-900">${l ? 'ویرایش خط' : 'خط جدید'}</h3>
+        <label class="${LABEL}" for="fName">نام خط</label>
+        <input id="fName" class="field" type="text" autocomplete="off" placeholder="مثلاً خط آزادی" value="${l ? esc(l.name) : ''}">
+        <label class="${LABEL}" for="fLid">شناسه (انگلیسی، بدون فاصله)</label>
+        <input id="fLid" class="field" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="azadi" value="${l ? esc(l.id) : 'line-' + (data.lines.length + 1)}" ${l ? 'disabled' : ''}>
+
+        <label class="${LABEL}">رنگ خط (هر دو مسیر با این رنگ نمایش داده می‌شوند)</label>
+        <div class="flex items-center gap-2">
+          <div id="colorSwatches" class="flex flex-1 flex-wrap gap-2"></div>
+          <input id="fColor" type="color" value="${esc(formColor)}" class="h-11 w-12 rounded-xl border border-slate-300 bg-white p-1">
+        </div>
+
+        <label class="${LABEL}" for="fOut">مسیر رفت (دانشگاه به مرکزی)</label>
+        <select id="fOut" class="field">${routeOpts(l ? l.outboundRouteId : data.routes[0].id)}</select>
+        <label class="${LABEL}" for="fRet">مسیر برگشت (مرکزی به دانشگاه)</label>
+        <select id="fRet" class="field">${routeOpts(l ? l.returnRouteId : secondRoute)}</select>
+        <label class="${LABEL}" for="fTerm">ایستگاه مرکزی (مبدأ برنامه)</label>
+        <select id="fTerm" class="field">${stopOpts}</select>
+
+        <label class="${LABEL}">اتوبوس‌های خط</label>
+        <p class="mb-2 text-sm leading-6 text-slate-500">اتوبوس اول ساعت شروع از مرکزی حرکت می‌کند و اتوبوس بعدی به‌اندازه فاصله زمانی دیرتر (به ترتیب شماره شناسه).</p>
+        <div class="space-y-2">${busChecks}</div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="${LABEL}" for="fStart">شروع ساعت کاری</label>
+            <input id="fStart" class="field" type="text" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="06:30" value="${l ? esc(l.operatingStart) : '06:30'}">
+          </div>
+          <div>
+            <label class="${LABEL}" for="fEnd">پایان ساعت کاری</label>
+            <input id="fEnd" class="field" type="text" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="21:00" value="${l ? esc(l.operatingEnd) : '21:00'}">
+          </div>
+        </div>
+        <p class="mt-2 text-sm leading-6 text-slate-500">بعد از پایان ساعت کاری حرکت جدیدی ثبت نمی‌شود و اتوبوس‌ها غیرفعال‌اند.</p>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="${LABEL}" for="fHead">فاصله دو حرکت (دقیقه)</label>
+            <input id="fHead" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="40" value="${l ? l.headwayMin : 40}">
+          </div>
+          <div>
+            <label class="${LABEL}" for="fLay">توقف در دانشگاه (دقیقه)</label>
+            <input id="fLay" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="0" value="${l ? l.uniLayoverMin : 0}">
+          </div>
+          <div>
+            <label class="${LABEL}" for="fTripOut">مدت سفر رفت (دقیقه)</label>
+            <input id="fTripOut" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="خودکار" value="${tOut != null ? tOut : ''}">
+          </div>
+          <div>
+            <label class="${LABEL}" for="fTripRet">مدت سفر برگشت (دقیقه)</label>
+            <input id="fTripRet" class="field" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="خودکار" value="${tRet != null ? tRet : ''}">
+          </div>
+        </div>
+        <p class="mt-2 text-sm leading-6 text-slate-500">مدت سفر خالی = تخمین از روی طول مسیر. استراحت در مرکزی خودکار است: اگر اتوبوس زودتر برسد تا ساعت حرکت صبر می‌کند و اگر دیر برسد فوراً حرکت می‌کند.</p>
+        ${FORM_BUTTONS}`);
+      renderSwatches();
+    }
+
+    function saveLine() {
+      const name = $('fName').value.trim();
+      const lid = ($('fLid').value || '').trim();
+      const outId = Number($('fOut').value), retId = Number($('fRet').value);
+      const termV = $('fTerm').value;
+      const head = parseNum($('fHead').value);
+      const lay = $('fLay').value.trim() === '' ? 0 : parseNum($('fLay').value);
+      const tOut = $('fTripOut').value.trim() === '' ? null : parseNum($('fTripOut').value);
+      const tRet = $('fTripRet').value.trim() === '' ? null : parseNum($('fTripRet').value);
+      const start = normTime($('fStart').value), end = normTime($('fEnd').value);
+      const busIds = Array.from($('sheet').querySelectorAll('[data-lbus]:checked')).map((c) => Number(c.dataset.lbus)).sort((a, b) => a - b);
+      if (!name) return formError('نام خط را وارد کنید.');
+      if (editingId == null) {
+        if (!/^[a-z0-9_-]+$/i.test(lid)) return formError('شناسه فقط حروف انگلیسی، عدد، خط تیره و زیرخط داشته باشد.');
+        if (data.lines.some((x) => x.id === lid)) return formError('این شناسه قبلاً برای خط دیگری استفاده شده است.');
+      }
+      if (outId === retId) return formError('مسیر رفت و برگشت باید دو مسیر متفاوت باشند.');
+      if (!busIds.length) return formError('حداقل یک اتوبوس برای خط انتخاب کنید.');
+      if (start === null || end === null) return formError('ساعت‌ها را به شکل ۰۶:۳۰ وارد کنید.');
+      const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+      if (toMin(end) <= toMin(start)) return formError('پایان ساعت کاری باید بعد از شروع باشد.');
+      if (isNaN(head) || head < 5 || head > 240) return formError('فاصله دو حرکت باید بین ۵ تا ۲۴۰ دقیقه باشد.');
+      if (isNaN(lay) || lay < 0 || lay > 120) return formError('توقف در دانشگاه باید بین ۰ تا ۱۲۰ دقیقه باشد.');
+      if ((tOut !== null && (isNaN(tOut) || tOut < 1 || tOut > 300)) || (tRet !== null && (isNaN(tRet) || tRet < 1 || tRet > 300))) {
+        return formError('مدت سفر باید بین ۱ تا ۳۰۰ دقیقه باشد (یا خالی بماند).');
+      }
+
+      let trip;
+      if (tOut === null && tRet === null) trip = undefined;
+      else if (tOut !== null && tRet !== null && tOut === tRet) trip = tOut;
+      else { trip = {}; if (tOut !== null) trip.outbound = tOut; if (tRet !== null) trip.return = tRet; }
+      const color = $('fColor').value || formColor;
+      const terminal = termV === '' ? null : Number(termV);
+
+      let line;
+      if (editingId == null) {
+        line = { id: lid, name: name, color: color, outboundRouteId: outId, returnRouteId: retId };
+        if (terminal !== null) line.terminalStopId = terminal;
+        line.busIds = busIds;
+        line.headwayMin = head;
+        if (trip !== undefined) line.tripMin = trip;
+        line.uniLayoverMin = lay;
+        line.operatingStart = start;
+        line.operatingEnd = end;
+        data.lines.push(line);
+      } else {
+        line = data.lines.find((x) => x.id === editingId);
+        Object.assign(line, { name: name, color: color, outboundRouteId: outId, returnRouteId: retId, busIds: busIds,
+          headwayMin: head, uniLayoverMin: lay, operatingStart: start, operatingEnd: end });
+        if (terminal !== null) line.terminalStopId = terminal; else delete line.terminalStopId;
+        if (trip !== undefined) line.tripMin = trip; else delete line.tripMin;   // any other field of the line stays as it is
+      }
+      // keep buses and lines in sync: a bus belongs to one line only
+      data.lines.forEach((o) => { if (o !== line) o.busIds = (o.busIds || []).filter((x) => busIds.indexOf(x) < 0); });
+      data.buses.forEach((b) => {
+        if (busIds.indexOf(b.id) >= 0) { b.lineId = line.id; b.routeId = outId; }
+        else if (b.lineId === line.id) delete b.lineId;
+      });
+      return true;
+    }
+
+    // Remove dangling references after a delete (lines whose routes are gone, deleted buses / stops)
+    function cleanLines() {
+      data.lines = data.lines.filter((l) => data.routes.some((r) => r.id === l.outboundRouteId) && data.routes.some((r) => r.id === l.returnRouteId));
+      data.lines.forEach((l) => {
+        l.busIds = (l.busIds || []).filter((id) => data.buses.some((b) => b.id === id));
+        if (l.terminalStopId != null && !data.stops.some((s) => s.id === l.terminalStopId)) delete l.terminalStopId;
+      });
+      data.buses.forEach((b) => { if (b.lineId != null && !data.lines.some((l) => l.id === b.lineId)) delete b.lineId; });
+    }
+
     // ---------- Delete / reset ----------
     function openDelete(kind, id) {
       pendingDelete = { kind, id };
@@ -866,11 +987,16 @@
         const r = routeById(id);
         const n = data.buses.filter((b) => b.routeId === id).length;
         title = 'حذف مسیر';
-        text = 'مسیر «' + r.name + '» حذف شود؟' + (n ? ' ' + toFa(n) + ' اتوبوس این مسیر هم حذف می‌شود.' : '');
+        const nl = data.lines.filter((l) => l.outboundRouteId === id || l.returnRouteId === id).length;
+        text = 'مسیر «' + r.name + '» حذف شود؟' + (n ? ' ' + toFa(n) + ' اتوبوس این مسیر هم حذف می‌شود.' : '') + (nl ? ' ' + toFa(nl) + ' خط که از این مسیر استفاده می‌کند هم حذف می‌شود (اتوبوس‌های آن خط به حالت قدیمی برمی‌گردند).' : '');
       } else if (kind === 'bus') {
         const b = data.buses.find((x) => x.id === id);
         title = 'حذف اتوبوس';
         text = 'اتوبوس شماره «' + b.number + '» حذف شود؟';
+      } else if (kind === 'line') {
+        const l = data.lines.find((x) => x.id === id);
+        title = 'حذف خط';
+        text = 'خط «' + l.name + '» حذف شود؟ اتوبوس‌ها حذف نمی‌شوند و به حالت قدیمی (فقط یک مسیر) برمی‌گردند.';
       } else if (kind === 'place') {
         const q = data.places.find((x) => x.id === id);
         title = 'حذف مکان';
@@ -898,6 +1024,8 @@
         data.buses = data.buses.filter((b) => b.routeId !== id);
       } else if (kind === 'bus') {
         data.buses = data.buses.filter((x) => x.id !== id);
+      } else if (kind === 'line') {
+        data.lines = data.lines.filter((x) => x.id !== id);
       } else if (kind === 'place') {
         data.places = data.places.filter((x) => x.id !== id);
       } else {
@@ -905,6 +1033,7 @@
         try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(OLD_STOPS_KEY); } catch (e) {}
       }
       pendingDelete = null;
+      cleanLines();
       saveDraft();
       closeSheet();
       render();
@@ -933,7 +1062,24 @@
         '',
         'const routes = ' + fmt(data.routes) + ';',
         '',
+        '// Physical buses. A bus with a lineId LOOPS on that line (see `lines` below):',
+        '// terminal -> university (return route), then university -> terminal (outbound route), then repeats.',
+        '// For these buses `routeId` is only a fallback (use the line\'s outbound route);',
+        '// `destination` is only used when the bus has no line (old one-route demo).',
+        '// Live GPS keeps working: the driver picks the bus id and the direction (to / from university).',
         'const buses = ' + fmt(data.buses) + ';',
+        '',
+        '// Lines: 2 physical buses loop on every line, always opposite each other.',
+        '//   outboundRouteId : university -> terminal       returnRouteId : terminal -> university',
+        '//   terminalStopId  : the terminal (مرکزی) end-stop; the schedule is anchored here',
+        '//   busIds          : buses of the line, in order. Bus #1 leaves the terminal at operatingStart,',
+        '//                     bus #2 headwayMin later, ...; each bus repeats every (number of buses x headwayMin).',
+        '//   headwayMin      : gap between two departures from the terminal (~40)',
+        '//   tripMin         : one-way minutes. A number, or { outbound: 35, return: 32 }; leave out = estimate from route length.',
+        '//   uniLayoverMin   : stop at the university before the next trip (0 = leave at once)',
+        '//   operatingStart / operatingEnd : "HH:MM" Asia/Tehran. No departure after operatingEnd; outside the window buses are inactive.',
+        '// Rest at the terminal is automatic: early bus waits for its published time, late bus leaves at once.',
+        'const lines = ' + fmt(data.lines || []) + ';',
         '',
         '// Optional: saved places / landmarks',
         'const places = ' + fmt(data.places || []) + ';',
@@ -979,293 +1125,6 @@
       }
     }
 
-    // ---------- Map picker (tap to place a stop/place, tap to draw a route) ----------
-    const MP = {
-      map: null, ref: null, dyn: null, casing: null, poly: null, me: null,
-      mode: null,            // 'point' | 'path'
-      pt: null, marker: null, // point mode
-      pts: [],               // path mode: [[lat, lng], ...]
-      color: '#3b82f6', icon: '📍',
-      dirty: false, armed: false, armT: null, onDone: null
-    };
-    const r6 = (n) => Number(Number(n).toFixed(6));
-    function mpIsOpen() { return $('mapPicker').style.display !== 'none'; }
-
-    function mpEnsureMap() {
-      if (MP.map) return;
-      MP.map = L.map('mpMap', { zoomControl: false, attributionControl: false, maxZoom: 19 })
-        .setView([uni.lat, uni.lng], 15);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(MP.map);
-      L.control.zoom({ position: 'bottomleft' }).addTo(MP.map);
-      L.control.attribution({ position: 'bottomright', prefix: false })
-        .addAttribution('© OpenStreetMap contributors').addTo(MP.map);
-      MP.ref = L.layerGroup().addTo(MP.map);
-      MP.dyn = L.layerGroup().addTo(MP.map);
-      MP.map.on('click', (ev) => mpTap(ev.latlng));
-    }
-
-    function mpTap(ll) {
-      const p = [r6(ll.lat), r6(ll.lng)];
-      if (MP.mode === 'point') {
-        mpSetPoint(p);
-      } else {
-        MP.pts.push(p);
-        mpRenderPath();
-      }
-      MP.dirty = true;
-      mpPaintInfo();
-    }
-
-    function mpSetPoint(p) {
-      MP.pt = p;
-      if (MP.marker) { MP.marker.setLatLng(p); return; }
-      MP.marker = L.marker(p, {
-        icon: L.divIcon({
-          className: '',
-          html: '<div class="mp-pin">' + esc(MP.icon) + '</div>',
-          iconSize: [36, 36], iconAnchor: [18, 18]
-        }),
-        draggable: true, zIndexOffset: 1000
-      }).addTo(MP.dyn);
-      MP.marker.on('drag dragend', () => {
-        const ll = MP.marker.getLatLng();
-        MP.pt = [r6(ll.lat), r6(ll.lng)];
-        MP.dirty = true;
-        mpPaintInfo();
-      });
-    }
-
-    function mpRedrawLine() {
-      if (!MP.poly) return;
-      MP.casing.setLatLngs(MP.pts);
-      MP.poly.setLatLngs(MP.pts);
-    }
-
-    function mpRenderPath() {
-      MP.dyn.clearLayers();
-      MP.casing = L.polyline(MP.pts, { color: '#ffffff', weight: 10, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(MP.dyn);
-      MP.poly = L.polyline(MP.pts, { color: MP.color, weight: 6, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(MP.dyn);
-      MP.pts.forEach((p, i) => {
-        const last = i === MP.pts.length - 1;
-        const mk = L.marker(p, {
-          icon: L.divIcon({
-            className: '',
-            html: '<div class="mp-vtx-hit"><div class="mp-vtx' + (last ? ' last' : '') + '" style="background:' + esc(MP.color) + '">' + toFa(i + 1) + '</div></div>',
-            iconSize: [44, 44], iconAnchor: [22, 22]
-          }),
-          draggable: true, zIndexOffset: 500 + i
-        }).addTo(MP.dyn);
-        mk.on('drag', () => {
-          const ll = mk.getLatLng();
-          MP.pts[i] = [ll.lat, ll.lng];
-          mpRedrawLine();
-        });
-        mk.on('dragend', () => {
-          const ll = mk.getLatLng();
-          MP.pts[i] = [r6(ll.lat), r6(ll.lng)];
-          MP.dirty = true;
-          mpRedrawLine();
-        });
-      });
-    }
-
-    function mpPaintInfo() {
-      const info = $('mpInfo'), ok = $('mpOk');
-      if (MP.mode === 'point') {
-        info.innerHTML = MP.pt
-          ? '<span dir="ltr">' + MP.pt[0] + ', ' + MP.pt[1] + '</span>'
-          : 'هنوز نقطه‌ای انتخاب نشده است.';
-        ok.disabled = !MP.pt;
-      } else {
-        const n = MP.pts.length;
-        info.textContent = 'تعداد نقاط مسیر: ' + toFa(n) + (n < 2 ? ' (حداقل ۲ نقطه لازم است)' : '');
-        ok.disabled = n < 2;
-        $('mpUndo').disabled = n === 0;
-      }
-    }
-
-    // o: { mode, title, icon?, pt?, pts?, color?, refStops?, onDone(result) }
-    function openMapPicker(o) {
-      if (typeof L === 'undefined') {
-        return toast('نقشه بارگذاری نشد. اینترنت را بررسی کنید یا مختصات را دستی وارد کنید.');
-      }
-      mpEnsureMap();
-      MP.mode = o.mode;
-      MP.onDone = o.onDone || null;
-      MP.dirty = false;
-      MP.armed = false;
-      MP.pt = null;
-      MP.marker = null;
-      MP.pts = (o.pts || []).map((p) => [p[0], p[1]]);
-      MP.color = o.color || '#3b82f6';
-      MP.icon = o.icon || '📍';
-      MP.ref.clearLayers();
-      MP.dyn.clearLayers();
-
-      const isPath = o.mode === 'path';
-      $('mpTitle').textContent = o.title;
-      $('mpHint').textContent = isPath
-        ? 'برای افزودن نقطه روی نقشه ضربه بزنید؛ برای اصلاح، نقطه را بکشید.'
-        : 'روی نقشه ضربه بزنید یا نشانگر را بکشید.';
-      $('mpOk').textContent = isPath ? 'تأیید مسیر' : 'تأیید موقعیت';
-      $('mpUndo').style.display = isPath ? '' : 'none';
-      $('mpLocate').classList.toggle('col-span-2', !isPath);
-
-      $('mapPicker').style.display = 'flex';
-      document.body.style.overflow = 'hidden';
-      MP.map.invalidateSize();
-
-      if (!isPath) {
-        if (o.pt) { mpSetPoint(o.pt); MP.map.setView(o.pt, 17, { animate: false }); }
-        else MP.map.setView([uni.lat, uni.lng], 15, { animate: false });
-      } else {
-        const refs = (o.refStops || []);
-        refs.forEach((s) => {
-          L.marker([s.lat, s.lng], {
-            icon: L.divIcon({ className: '', html: '<div class="mp-ref"></div>', iconSize: [12, 12], iconAnchor: [6, 6] }),
-            interactive: false, keyboard: false
-          }).bindTooltip(esc(s.name), { permanent: true, direction: 'top', offset: [0, -8], className: 'mp-tip' }).addTo(MP.ref);
-        });
-        mpRenderPath();
-        const fitPts = MP.pts.length ? MP.pts : refs.map((s) => [s.lat, s.lng]);
-        if (fitPts.length) MP.map.fitBounds(L.latLngBounds(fitPts), { padding: [40, 40], maxZoom: 18, animate: false });
-        else MP.map.setView([uni.lat, uni.lng], 15, { animate: false });
-      }
-      mpPaintInfo();
-      setTimeout(() => { if (mpIsOpen()) MP.map.invalidateSize(); }, 150);
-    }
-
-    function mpClose() {
-      clearTimeout(MP.armT);
-      MP.armed = false;
-      MP.onDone = null;
-      if (MP.me && MP.map) { MP.map.removeLayer(MP.me); MP.me = null; }
-      $('mapPicker').style.display = 'none';
-      document.body.style.overflow = '';
-    }
-
-    function mpConfirm() {
-      if ($('mpOk').disabled) return;
-      const cb = MP.onDone;
-      const result = MP.mode === 'point' ? MP.pt.slice() : MP.pts.map((p) => p.slice());
-      mpClose();
-      if (cb) cb(result);
-    }
-
-    // With unsaved map edits the first tap only warns; a second tap within 3.5 s leaves
-    function mpCancel() {
-      if (MP.dirty && !MP.armed) {
-        MP.armed = true;
-        clearTimeout(MP.armT);
-        MP.armT = setTimeout(() => { MP.armed = false; }, 3500);
-        toast('تغییرات هنوز اعمال نشده. برای خروج، دوباره انصراف را بزنید.');
-        return;
-      }
-      mpClose();
-    }
-
-    function mpUndo() {
-      if (!MP.pts.length) return;
-      MP.pts.pop();
-      MP.dirty = true;
-      mpRenderPath();
-      mpPaintInfo();
-    }
-
-    function mpLocate() {
-      if (!navigator.geolocation) return toast('مرورگر شما از موقعیت‌یابی پشتیبانی نمی‌کند.');
-      toast('در حال پیدا کردن موقعیت…');
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const ll = [pos.coords.latitude, pos.coords.longitude];
-          if (MP.me) MP.map.removeLayer(MP.me);
-          MP.me = L.circleMarker(ll, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#0ea5e9', fillOpacity: 1, interactive: false }).addTo(MP.map);
-          MP.map.setView(ll, Math.max(MP.map.getZoom(), 17));
-        },
-        () => toast('دسترسی به موقعیت ممکن نشد.'),
-        { enableHighAccuracy: true, timeout: 8000 }
-      );
-    }
-
-    // Same line format as the advanced textarea: "lat, lng" per line
-    function parsePathText(text) {
-      const lines = String(text).split('\n').map((l) => l.trim()).filter(Boolean);
-      const path = [];
-      for (let i = 0; i < lines.length; i++) {
-        const parts = lines[i].split(/[\s,،;]+/).filter(Boolean);
-        const lat = parseNum(parts[0]);
-        const lng = parseNum(parts[1]);
-        if (parts.length !== 2 || isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-          return { path: [], bad: i + 1 };
-        }
-        path.push([lat, lng]);
-      }
-      return { path: path, bad: 0 };
-    }
-
-    function updatePathCount() {
-      const el = $('pathCount');
-      const ta = $('fPath');
-      if (!el || !ta) return;
-      const n = ta.value.split('\n').map((l) => l.trim()).filter(Boolean).length;
-      el.textContent = n
-        ? toFa(n) + ' نقطه برای مسیر ثبت شده است.'
-        : 'هنوز نقطه‌ای برای مسیر ثبت نشده. با دکمه بالا روی نقشه رسم کنید.';
-    }
-
-    function pickPoint() {
-      const lat = parseNum($('fLat').value);
-      const lng = parseNum($('fLng').value);
-      const has = !isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-      const isPlace = tab === 'places';
-      openMapPicker({
-        mode: 'point',
-        title: isPlace ? 'انتخاب موقعیت مکان' : 'انتخاب موقعیت ایستگاه',
-        icon: isPlace && $('fIcon') ? $('fIcon').value : '📍',
-        pt: has ? [lat, lng] : null,
-        onDone: (p) => {
-          $('fLat').value = p[0];
-          $('fLng').value = p[1];
-          const e = $('fErr'); if (e) e.classList.add('hidden');
-          toast('موقعیت از روی نقشه وارد شد');
-        }
-      });
-    }
-
-    function pickPath() {
-      const parsed = parsePathText($('fPath').value);
-      if (parsed.bad) {
-        const adv = $('fPath').closest('details');
-        if (adv) adv.open = true;
-        return formError('خط ' + toFa(parsed.bad) + ' در مسیر نقشه درست نیست. ابتدا آن را اصلاح کنید.');
-      }
-      const refs = formRouteStops.map((id) => data.stops.find((s) => s.id === id)).filter(Boolean);
-      openMapPicker({
-        mode: 'path',
-        title: 'رسم مسیر روی نقشه',
-        color: $('fColor').value || formColor,
-        pts: parsed.path,
-        refStops: refs,
-        onDone: (pts) => {
-          $('fPath').value = pts.map((p) => p[0] + ', ' + p[1]).join('\n');
-          updatePathCount();
-          const e = $('fErr'); if (e) e.classList.add('hidden');
-          toast('مسیر از روی نقشه ثبت شد');
-        }
-      });
-    }
-
-    $('mapPicker').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-mp]');
-      if (!b) return;
-      const a = b.dataset.mp;
-      if (a === 'cancel') return mpCancel();
-      if (a === 'ok') return mpConfirm();
-      if (a === 'undo') return mpUndo();
-      if (a === 'locate') return mpLocate();
-    });
-    window.addEventListener('resize', () => { if (MP.map && mpIsOpen()) MP.map.invalidateSize(); });
-
     // ---------- Events ----------
     document.querySelectorAll('[data-tab]').forEach((b) => {
       b.addEventListener('click', () => { tab = b.dataset.tab; render(); });
@@ -1275,6 +1134,7 @@
       if (tab === 'stops') openStopForm(null);
       else if (tab === 'routes') openRouteForm(null);
       else if (tab === 'places') openPlaceForm(null);
+      else if (tab === 'lines') openLineForm(null);
       else openBusForm(null);
     });
 
@@ -1286,11 +1146,12 @@
         if (kind === 'stop') openStopForm(Number(id));
         else if (kind === 'route') openRouteForm(Number(id));
         else if (kind === 'place') openPlaceForm(Number(id));
+        else if (kind === 'line') openLineForm(id);
         else openBusForm(Number(id));
       }
       if (del) {
         const [kind, id] = del.dataset.del.split(':');
-        openDelete(kind, Number(id));
+        openDelete(kind, kind === 'line' ? id : Number(id));
       }
     });
 
@@ -1305,7 +1166,7 @@
       if (act === 'confirm-del') return confirmDelete();
 
       if (act === 'save') {
-        const saver = tab === 'stops' ? saveStop : tab === 'routes' ? saveRoute : tab === 'places' ? savePlace : saveBus;
+        const saver = tab === 'stops' ? saveStop : tab === 'routes' ? saveRoute : tab === 'places' ? savePlace : tab === 'lines' ? saveLine : saveBus;
         if (saver() === true) { saveDraft(); closeSheet(); render(); }
         return;
       }
@@ -1326,14 +1187,11 @@
       }
       if (act === 'path-from-stops') return pathFromStops();
       if (act === 'fill-gps') return fillGps();
-      if (act === 'pick-point') return pickPoint();
-      if (act === 'pick-path') return pickPath();
     });
 
     // Color picker keeps formColor in sync
     $('overlay').addEventListener('input', (e) => {
       if (e.target.id === 'fColor') { formColor = e.target.value; renderSwatches(); }
-      if (e.target.id === 'fPath') updatePathCount();
     });
 
     $('resetBtn').addEventListener('click', () => openDelete('reset', 0));

@@ -160,6 +160,18 @@
       <p class="mt-2 text-sm text-slate-500">رمز در همین گوشی ذخیره می‌شود تا هر بار وارد نکنید.</p>
     </section>
 
+    <!-- Schedule of the selected bus (only for buses that belong to a line) -->
+    <section id="schedCard" class="card hidden p-4">
+      <div class="mb-2 text-base font-bold text-brand-900">برنامه امروز این اتوبوس</div>
+      <div id="schedState" class="rounded-xl bg-slate-100 px-3 py-2 text-sm font-medium leading-7 text-slate-700"></div>
+      <div id="schedFixBox" class="mt-2 hidden rounded-xl bg-amber-50 px-3 py-2 text-sm leading-7 text-amber-800">
+        <div id="schedFixTxt"></div>
+        <button id="schedFixBtn" type="button" class="mt-2 w-full rounded-xl bg-amber-600 px-3 py-2 text-sm font-bold text-white" style="min-height:44px"></button>
+      </div>
+      <div class="mt-3 text-sm font-bold text-slate-600">حرکت‌های بعدی</div>
+      <div id="schedNext" class="mt-1 space-y-1"></div>
+    </section>
+
     <!-- Direction -->
     <section class="card p-4">
       <div class="mb-2 text-base font-bold text-brand-900">جهت حرکت</div>
@@ -231,6 +243,103 @@
   <script src="data.js"></script>
 
   <script>
+    // ---------- ZBUS schedule engine (the same block lives in index.html and driver.html) ----------
+    // Times are minutes since midnight in Asia/Tehran. Add ?simtime=HH:MM to the URL to test the schedule at another time of day.
+    const ZS = (function () {
+      const FAR = 1e9;
+      let fmt = null;
+      try { fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (err) { fmt = null; }
+      let ds = null, offset = 0;
+
+      function secOfDay(ms) {
+        if (fmt) {
+          const p = {};
+          fmt.formatToParts(new Date(ms)).forEach((x) => { p[x.type] = x.value; });
+          return ((+p.hour) % 24) * 3600 + (+p.minute) * 60 + (+p.second);
+        }
+        const d = new Date(ms + 12600000); // UTC+3:30
+        return d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
+      }
+      function dayStartOf(ms) {
+        if (ds === null || ms < ds || ms >= ds + 864e5) ds = Math.floor(ms / 1000) * 1000 - secOfDay(ms) * 1000;
+        return ds;
+      }
+      function hm(s) {
+        const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(s == null ? '' : s));
+        if (!m) return null;
+        const h = +m[1], n = +m[2];
+        return (h > 23 || n > 59) ? null : h * 60 + n;
+      }
+      function clock(min) {
+        const t = ((Math.round(min) % 1440) + 1440) % 1440;
+        return ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + (t % 60)).slice(-2);
+      }
+      function now() { return Date.now() + offset; }
+      function minOfDay(ms) { return (ms - dayStartOf(ms)) / 60000; }
+
+      // one-way trip minutes: tripMin may be a number or { outbound, return }; empty = estimate from route length (~20 km/h)
+      function tripMin(line, which, lenM) {
+        const v = line.tripMin;
+        const x = Number((v && typeof v === 'object') ? v[which] : v);
+        if (isFinite(x) && x > 0) return x;
+        return Math.max(1, lenM / (20 / 3.6) / 60);
+      }
+      // ordered bus ids of a line (line.busIds first, then any bus whose lineId points here)
+      function lineBusIds(line, buses) {
+        const out = [];
+        (Array.isArray(line.busIds) ? line.busIds : []).forEach((id) => {
+          if (buses.some((b) => b.id === id) && out.indexOf(id) < 0) out.push(id);
+        });
+        buses.filter((b) => b.lineId === line.id && out.indexOf(b.id) < 0).sort((a, b) => a.id - b.id).forEach((b) => out.push(b.id));
+        return out;
+      }
+      // Day plan of one physical bus. leg 'ret' = terminal -> university, leg 'out' = university -> terminal.
+      // segs: kind run | rest | off. A parked bus (rest/off) stands at the START of its next leg.
+      // deps: published departures. Late bus => leaves at once; early bus => waits for the published time.
+      function timeline(line, idx, n, tripRet, tripOut) {
+        const head = Number(line.headwayMin) || 40, loop = n * head;
+        const lay = Math.max(0, Number(line.uniLayoverMin) || 0);
+        const start = hm(line.operatingStart), end = hm(line.operatingEnd);
+        const segs = [], deps = [];
+        if (start === null || end === null || end <= start) {
+          segs.push({ a: -FAR, b: FAR, kind: 'off', leg: 'ret', at: 'M' });
+          return { segs: segs, deps: deps };
+        }
+        let pub = start + idx * head, t = pub;
+        segs.push({ a: -FAR, b: pub > end ? FAR : t, kind: 'off', leg: 'ret', at: 'M' });
+        for (let guard = 0; pub <= end && guard < 200; guard++) {
+          deps.push({ t: t, pub: pub, at: 'M', arr: pub + tripRet });
+          const arrU = t + tripRet;
+          segs.push({ a: t, b: arrU, kind: 'run', leg: 'ret' });
+          const depU = arrU + lay;
+          if (depU > end) { segs.push({ a: arrU, b: FAR, kind: 'off', leg: 'out', at: 'U' }); break; }
+          if (lay > 0) segs.push({ a: arrU, b: depU, kind: 'rest', leg: 'out', at: 'U' });
+          const pubU = pub + tripRet + lay;
+          deps.push({ t: depU, pub: pubU, at: 'U', arr: pubU + tripOut });
+          const arrM = depU + tripOut;
+          segs.push({ a: depU, b: arrM, kind: 'run', leg: 'out' });
+          const nextPub = pub + loop;
+          if (nextPub > end) { segs.push({ a: arrM, b: FAR, kind: 'off', leg: 'ret', at: 'M' }); break; }
+          const nt = Math.max(arrM, nextPub);
+          if (nt > arrM) segs.push({ a: arrM, b: nt, kind: 'rest', leg: 'ret', at: 'M' });
+          pub = nextPub; t = nt;
+        }
+        return { segs: segs, deps: deps };
+      }
+      function segAt(tl, m) {
+        for (let i = 0; i < tl.segs.length; i++) if (m >= tl.segs[i].a && m < tl.segs[i].b) return tl.segs[i];
+        return tl.segs[tl.segs.length - 1];
+      }
+
+      try {
+        const q = new URLSearchParams(location.search).get('simtime');
+        const mm = hm(q);
+        if (mm !== null) offset = dayStartOf(Date.now()) + mm * 60000 - Date.now();
+      } catch (err) {}
+
+      return { now: now, dayStartOf: dayStartOf, minOfDay: minOfDay, hm: hm, clock: clock, tripMin: tripMin, lineBusIds: lineBusIds, timeline: timeline, segAt: segAt };
+    })();
+
     // ---------- Show JS errors on screen (useful on a phone) ----------
     window.addEventListener('error', (ev) => {
       const b = document.createElement('div');
@@ -252,6 +361,8 @@
     const BUSES = dataOk ? buses : [];
     const ROUTES = (typeof routes !== 'undefined' && Array.isArray(routes)) ? routes : [];
     const CFG = (typeof liveConfig !== 'undefined' && liveConfig) ? liveConfig : {};
+    const STOPS = (typeof stops !== 'undefined' && Array.isArray(stops)) ? stops : [];
+    const LINES = (typeof lines !== 'undefined' && Array.isArray(lines)) ? lines : [];
     const API = String(CFG.apiUrl || '').trim();
     const STALE_S = Math.round((Number(CFG.staleMs) || 60000) / 1000);
 
@@ -287,6 +398,73 @@
     };
     if (!BUSES.some((b) => b.id === S.busId)) S.busId = BUSES.length ? BUSES[0].id : 0;
 
+    // ---------- Schedule of the selected bus ----------
+    function pathLen(route) {
+      const p = (route && route.path) || [];
+      let L = 0;
+      for (let i = 1; i < p.length; i++) {
+        const R = 6371000, rad = Math.PI / 180;
+        const dLat = (p[i][0] - p[i - 1][0]) * rad, dLng = (p[i][1] - p[i - 1][1]) * rad;
+        const x = Math.sin(dLat / 2) ** 2 + Math.cos(p[i - 1][0] * rad) * Math.cos(p[i][0] * rad) * Math.sin(dLng / 2) ** 2;
+        L += 2 * R * Math.asin(Math.sqrt(x));
+      }
+      return L;
+    }
+    const planCache = {};
+    function busPlan(busId) {
+      if (planCache[busId] !== undefined) return planCache[busId];
+      let res = null;
+      for (let i = 0; i < LINES.length && !res; i++) {
+        const l = LINES[i];
+        const ids = ZS.lineBusIds(l, BUSES);
+        const idx = ids.indexOf(busId);
+        if (idx < 0) continue;
+        const ro = ROUTES.find((r) => r.id === l.outboundRouteId), rr = ROUTES.find((r) => r.id === l.returnRouteId);
+        if (!ro || !rr || !(Number(l.headwayMin) > 0)) continue;
+        const tOut = ZS.tripMin(l, 'outbound', pathLen(ro)), tRet = ZS.tripMin(l, 'return', pathLen(rr));
+        const term = STOPS.find((x) => x.id === l.terminalStopId) || null;
+        res = { line: l, idx: idx, tl: ZS.timeline(l, idx, ids.length, tRet, tOut), termName: term ? term.name : 'ایستگاه مرکزی' };
+      }
+      planCache[busId] = res;
+      return res;
+    }
+    const clk = (min) => toFa(ZS.clock(min));
+    let schedSig = '';
+    function renderSched() {
+      const card = $('schedCard');
+      const pl = busPlan(S.busId);
+      if (!pl) { card.classList.add('hidden'); return; }
+      card.classList.remove('hidden');
+      const nowMs = ZS.now(), m = (nowMs - ZS.dayStartOf(nowMs)) / 60000;
+      const seg = ZS.segAt(pl.tl, m);
+      const want = seg.leg === 'out' ? 'from' : 'to';          // direction the timetable expects right now
+      const wantTxt = want === 'to' ? 'رفتن به دانشگاه' : 'برگشت از دانشگاه';   // same labels as the direction buttons
+      const upcoming = pl.tl.deps.filter((d) => d.t >= m - 0.5).slice(0, 4);
+      let state, fix = false;
+      if (seg.kind === 'off') {
+        const first = pl.tl.deps.find((d) => d.t >= m);
+        state = 'خارج از ساعت کاری (' + clk(ZS.hm(pl.line.operatingStart)) + ' تا ' + clk(ZS.hm(pl.line.operatingEnd)) + ')' + (first ? ' · اولین حرکت ساعت ' + clk(first.t) : ' · سرویس امروز تمام شده');
+      } else if (seg.kind === 'rest') {
+        state = 'استراحت طبق برنامه · حرکت بعدی ساعت ' + clk(seg.b) + ' (' + wantTxt + ')';
+        fix = true;
+      } else {
+        state = 'طبق برنامه الان باید در حال «' + wantTxt + '» باشید';
+        fix = true;
+      }
+      const showFix = fix && S.mode !== want;
+      const rows = upcoming.map((d) => '<div class="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-1.5 text-sm"><span class="font-bold text-slate-800">' + clk(d.t) + '</span><span class="text-slate-600">' +
+        (d.at === 'M' ? 'از ' + pl.termName + ' به دانشگاه' : 'از دانشگاه به ' + pl.termName) + '</span></div>').join('');
+      const sig = [S.busId, state, showFix, want, rows].join('|');
+      if (sig === schedSig) return;
+      schedSig = sig;
+      $('schedState').textContent = state;
+      $('schedFixBox').classList.toggle('hidden', !showFix);
+      $('schedFixTxt').textContent = 'جهت انتخاب‌شده با برنامه فعلی هم‌خوان نیست. هر وقت به انتهای مسیر رسیدید، جهت را عوض کنید تا مسافران درست ببینند.';
+      $('schedFixBtn').textContent = 'تغییر جهت به «' + wantTxt + '»';
+      $('schedFixBtn').dataset.v = want;
+      $('schedNext').innerHTML = rows || '<div class="text-sm text-slate-500">امروز حرکت دیگری نیست.</div>';
+    }
+
     // ---------- Build bus selector ----------
     (function buildBusSelect() {
       const sel = $('busSel');
@@ -299,9 +477,10 @@
       }
       BUSES.forEach((b) => {
         const r = ROUTES.find((x) => x.id === b.routeId);
+        const pl = busPlan(b.id);
         const o = document.createElement('option');
         o.value = b.id;
-        o.textContent = 'اتوبوس ' + toFa(b.number) + (r ? ' · ' + r.name : '');
+        o.textContent = 'اتوبوس ' + toFa(b.number) + (pl ? ' · ' + pl.line.name : (r ? ' · ' + r.name : ''));
         if (b.id === S.busId) o.selected = true;
         sel.appendChild(o);
       });
@@ -434,7 +613,7 @@
       }
     }
 
-    function renderAll() { paintControls(); renderWarnings(); renderStatus(); renderMain(); }
+    function renderAll() { paintControls(); renderWarnings(); renderStatus(); renderMain(); renderSched(); }
 
     // ---------- Network ----------
     async function send(stop) {
@@ -654,6 +833,7 @@
     $('busSel').addEventListener('change', () => {
       S.busId = Number($('busSel').value) || 0;
       lsSet('zbus_driver_bus', String(S.busId));
+      renderSched();
     });
 
     $('pinInp').addEventListener('input', () => {
@@ -672,6 +852,7 @@
         S[key] = b.dataset.v;
         lsSet(lsKey, S[key]);
         paintControls();
+        renderSched();
         if (S.tracking) send(false); // send immediately on every change
       });
     }
@@ -687,7 +868,18 @@
         if (now - lastFix > 20000 && now - S.lastRestart > 20000) beginWatch();
       }
       renderStatus();
+      renderSched();
     }, 1000);
+
+    $('schedFixBtn').addEventListener('click', () => {
+      const v = $('schedFixBtn').dataset.v;
+      if (v !== 'to' && v !== 'from') return;
+      S.mode = v;
+      lsSet('zbus_driver_mode', v);
+      paintControls();
+      renderSched();
+      if (S.tracking) send(false);   // tell passengers right away
+    });
 
     // Network changes
     window.addEventListener('offline', () => {
