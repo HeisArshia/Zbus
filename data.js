@@ -848,7 +848,7 @@ const routes = [
     id: 4,
     name: "باغ‌ملی -> دانشگاه (آقای‌ کارگر)(459)",
     color: "#f59e0b",
-    stops: [18, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 1],
+    stops: [18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 1],
     path: [
       [30.292959, 57.06714],
       [30.293005, 57.066561],
@@ -929,7 +929,7 @@ const routes = [
 const buses = [
   {
     id: 1,
-    number: "537",
+    number: "437",
     routeId: 1,
     destination: "آزادی",
     occupancy: "available",
@@ -938,7 +938,7 @@ const buses = [
   },
   {
     id: 2,
-    number: "437",
+    number: "537",
     routeId: 1,
     destination: "آزادی",
     occupancy: "available",
@@ -966,18 +966,15 @@ const buses = [
 ];
 
 // Lines: 2 physical buses loop on every line, always opposite each other.
-//   outboundRouteId : university -> terminal (مرکزی)      returnRouteId : terminal -> university
-//   terminalStopId  : the مرکزی end-stop (schedule is anchored here)
-//   busIds          : the buses of the line, in order. Bus #1 leaves the terminal at operatingStart,
-//                     bus #2 headwayMin later, and so on; each bus repeats every (number of buses x headwayMin).
+//   outboundRouteId : university -> terminal       returnRouteId : terminal -> university
+//   terminalStopId  : the terminal (مرکزی) end-stop; the schedule is anchored here
+//   busIds          : buses of the line, in order. Bus #1 leaves the terminal at operatingStart,
+//                     bus #2 headwayMin later, ...; each bus repeats every (number of buses x headwayMin).
 //   headwayMin      : gap between two departures from the terminal (~40)
-//   tripMin         : one-way run time in minutes. A number, or { outbound: 35, return: 32 }.
-//                     Leave it out to estimate from the route length (~20 km/h).
+//   tripMin         : one-way minutes. A number, or { outbound: 35, return: 32 }; leave out = estimate from route length.
 //   uniLayoverMin   : stop at the university before the next trip (0 = leave at once)
 //   operatingStart / operatingEnd : "HH:MM" Asia/Tehran. No departure after operatingEnd; outside the window buses are inactive.
-// Rest at the terminal is automatic: a bus that finishes early waits for its published departure,
-// a late bus leaves immediately. Resting never moves the published times of the other bus.
-// NOTE: times below are placeholders - replace them with the real timetable.
+// Rest at the terminal is automatic: early bus waits for its published time, late bus leaves at once.
 const lines = [
   {
     id: "azadi",
@@ -1001,8 +998,8 @@ const lines = [
     returnRouteId: 4,
     terminalStopId: 18,
     busIds: [3, 4],
-    headwayMin: 40,
-    tripMin: 30,
+    headwayMin: 30,
+    tripMin: 35,
     uniLayoverMin: 0,
     operatingStart: "06:30",
     operatingEnd: "21:00"
