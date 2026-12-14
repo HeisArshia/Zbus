@@ -512,85 +512,43 @@
       .sheet, .bus-pin, .stop-dot, .place-dot, .mode-btn, .pick-backdrop, .fab { transition: none; }
       .bus-pin.live, .live-dot::after { animation: none; }
     }
-
-    /* ===== Redesign layer: calm, map-first ===== */
-    :root { --z-r-sheet: 24px; --z-shadow-sheet: 0 -8px 40px rgba(11, 61, 46, 0.20); }
-    .header-wrap { padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px 0; }
-    .top-row { display: flex; align-items: center; gap: 8px; pointer-events: none; }
-    .top-row .logo-mark { pointer-events: auto; width: 44px; height: 44px; border-radius: 14px; box-shadow: 0 2px 10px rgba(11, 61, 46, 0.25); }
-    .header-card { border-radius: 16px; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.12); }
-    .trip-btn.header-card { flex: 1; width: auto; min-width: 0; min-height: 44px; margin: 0; background: var(--z-glass); }
-    .trip-btn .trip-ico { width: 28px; height: 28px; border-radius: 10px; font-size: 14px; }
-    .trip-btn #tripBtnText { font-weight: 600; font-size: 15px; color: #475569; }
-    .seg-row { display: flex; justify-content: center; margin-top: 8px; pointer-events: none; }
-    .seg-pill { pointer-events: auto; display: inline-grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 999px; }
-    .seg-pill .mode-btn { border-radius: 999px; padding: 0 16px; min-height: 36px; font-size: 13px; white-space: nowrap; }
-    .stop-dot { width: 12px; height: 12px; border-width: 3px; }
-    .bus-pin { height: 30px; font-size: 13px; border-width: 2px; padding: 0 9px 0 7px; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28); }
-    .fab { width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; border-radius: 50%; font-size: 20px; box-shadow: var(--z-shadow-md); }
-    .live-chip { max-width: calc(100vw - 90px); }
-    .sheet { will-change: transform; transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
-    .sheet-card { border-radius: var(--z-r-sheet); padding: 8px 18px 18px; }
-    .sheet-card .rounded-2xl.border { border-color: #eef2f6; }
-    .sheet-grab { width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1; margin: 2px auto 10px; }
-
-    /* Dark mode (follows the phone setting) */
-    @media (prefers-color-scheme: dark) {
-      :root { --z-glass: rgba(24, 36, 31, 0.92); }
-      .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.7); }
-      .leaflet-tooltip { background: #1e2d27; color: #e2e8f0; }
-      .header-card .text-brand-900, .trip-btn #tripBtnText { color: #e6f5ef; }
-      .mode-btn { color: #a7b4ae; }
-      .fab, .live-chip { background: rgba(24, 36, 31, 0.94); color: #e6f5ef; }
-      .sheet-card, .welcome-card { background: #13201b; color: #e2e8f0; }
-      .sheet-card .bg-white, .welcome-card .bg-white { background: #1a2a24 !important; }
-      .sheet-card .bg-slate-50, .sheet-card .bg-slate-100, .sheet-card .bg-slate-200 { background: #22332c !important; }
-      .sheet-card .bg-brand-50 { background: #173a2e !important; }
-      .sheet-card .text-slate-800, .sheet-card .text-slate-700, .sheet-card .text-slate-900 { color: #f1f5f9 !important; }
-      .sheet-card .text-slate-600, .sheet-card .text-slate-500, .sheet-card .text-slate-400 { color: #a7b4ae !important; }
-      .sheet-card .text-brand-900, .sheet-card .text-brand-800 { color: #bfe3d4 !important; }
-      .sheet-card .border-slate-200, .sheet-card .border-slate-100 { border-color: #2e4239 !important; }
-      .sheet-grab, .sheet-card .bg-slate-200.h-1\.5 { background: #3a4f45 !important; }
-      .opt { background: #1a2a24; border-color: #2e4239; color: #e2e8f0; }
-      .opt.on { background: #173a2e; border-color: #3bb38f; color: #bfe3d4; }
-      .search-input { background: #1a2a24; border-color: #2e4239; color: #e2e8f0; }
-      .place-dot, .stop-dot { background: #1a2a24; }
-    }
   </style>
 </head>
 <body>
 
   <!-- Header -->
   <div class="header-wrap">
-    <div class="top-row">
+    <header class="header-card flex items-center gap-3 px-4 py-3">
       <button id="aboutBtn" type="button" class="logo-mark" aria-label="درباره زی‌بس">
         <img src="logo.png" alt="لوگوی زی‌بس" width="44" height="44">
       </button>
-      <button id="tripBtn" class="header-card trip-btn flex items-center gap-2 px-3" aria-haspopup="dialog">
-        <span class="trip-ico">🔍</span>
-        <span id="tripBtnText" class="min-w-0 flex-1 truncate text-base font-bold text-brand-900">کجا می‌خواهید بروید؟</span>
-      </button>
-    </div>
-    <h1 class="sr-only">زی‌بس</h1>
-    <p id="uniName" class="sr-only">اتوبوس‌های دانشگاه</p>
-    <div class="seg-row">
-      <div class="header-card seg-pill" role="group" aria-label="جهت حرکت">
-        <button id="modeTo" class="mode-btn" aria-pressed="true">رفتن به دانشگاه</button>
-        <button id="modeFrom" class="mode-btn" aria-pressed="false">برگشت از دانشگاه</button>
+      <div class="min-w-0 flex-1">
+        <h1 class="text-lg font-bold leading-tight text-brand-900">زی‌بس</h1>
+        <p id="uniName" class="truncate text-sm text-slate-600">اتوبوس‌های دانشگاه</p>
       </div>
+     <!-- <a href="editor.html" class="flex items-center rounded-xl bg-brand-50 px-3 text-sm font-bold text-brand-800" style="min-height:44px">ویرایشگر</a> -->
+    </header>
+    <div class="header-card mt-2 grid grid-cols-2 gap-1 p-1" role="group" aria-label="جهت حرکت">
+      <button id="modeTo" class="mode-btn" aria-pressed="true">رفتن به دانشگاه</button>
+      <button id="modeFrom" class="mode-btn" aria-pressed="false">برگشت از دانشگاه</button>
     </div>
+    <button id="tripBtn" class="header-card trip-btn mt-2 flex items-center gap-3 px-3" aria-haspopup="dialog">
+      <span class="trip-ico">🔍</span>
+      <span id="tripBtnText" class="min-w-0 flex-1 truncate text-base font-bold text-brand-900">کجا می‌خواهید بروید؟</span>
+      <span class="text-lg font-bold text-brand-600">‹</span>
+    </button>
     <div id="notice" class="pointer-events-auto mt-2 hidden rounded-2xl bg-amber-50/95 px-4 py-3 text-sm leading-7 text-amber-800 shadow"></div>
   </div>
 
   <!-- Full-screen map -->
   <div id="map"></div>
-  <button id="fitBtn" class="fab" aria-label="نمایش همه" title="نمایش همه">🗺</button>
+  <button id="fitBtn" class="fab" aria-label="نمایش همه">🗺 نمایش همه</button>
   <div id="liveChip" class="live-chip" aria-live="polite"><span id="liveChipDot" class="dot"></span><span id="liveChipText" class="txt"></span></div>
 
   <!-- Bus / Station / Place bottom sheet -->
   <div id="sheet" class="sheet" aria-live="polite">
     <div class="sheet-card">
-      <div class="sheet-grab"></div>
+      <div class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-slate-200"></div>
       <div id="sheetBody"></div>
     </div>
   </div>
@@ -620,7 +578,29 @@
       <span class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-800"><span class="live-dot"></span>زنده · دانشگاه آزاد کرمان</span>
       <p class="mt-4 text-right text-base leading-8 text-slate-700">با زی‌بس مسیر اتوبوس را روی نقشه ببین، زمان رسیدن را تخمین بزن و برای رفتن به دانشگاه یا برگشت، بهترین برنامه سفر را پیدا کن.</p>
       <p class="mt-2 text-right text-sm leading-7 text-slate-500">داده‌های زنده از رانندگان دریافت می‌شود؛ وقتی راننده‌ای متصل نباشد، سیستم به‌صورت آزمایشی ادامه می‌دهد تا همیشه تصویر واضحی داشته باشی.</p>
+
+      <div class="mt-4 space-y-2 text-right">
+        <details class="rounded-2xl border border-slate-200 bg-white px-3.5">
+          <summary class="flex items-center gap-2 py-2.5 text-sm font-bold text-slate-700">
+            <span class="flex-1">زمان رسیدن چقدر دقیق است؟</span><span class="chev text-slate-400">‹</span>
+          </summary>
+          <p class="pb-3 text-sm leading-7 text-slate-600">وقتی راننده موقعیت زنده می‌فرستد (نشان «زنده · GPS»)، زمان رسیدن معمولاً حدود ۱ تا ۲ دقیقه خطا دارد. ترافیک، توقف‌ها و ضعیف بودن سیگنال GPS می‌تواند این عدد را کمی تغییر دهد.</p>
+        </details>
+        <details class="rounded-2xl border border-slate-200 bg-white px-3.5">
+          <summary class="flex items-center gap-2 py-2.5 text-sm font-bold text-slate-700">
+            <span class="flex-1">«داده آزمایشی» یعنی چه؟</span><span class="chev text-slate-400">‹</span>
+          </summary>
+          <p class="pb-3 text-sm leading-7 text-slate-600">یعنی در آن لحظه راننده‌ای موقعیت زنده نفرستاده و جای اتوبوس روی نقشه شبیه‌سازی شده است؛ پس زمان‌ها فقط تخمینی‌اند و بهتر است به آن‌ها تکیه نکنی. نشان «طبق برنامه» یعنی اتوبوس بر اساس جدول زمانی خط نمایش داده می‌شود، نه از روی GPS.</p>
+        </details>
+      </div>
+
+      <div id="aboutContact" class="mt-4 hidden">
+        <a id="reportBtn" class="flex items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 text-base font-bold text-amber-800 active:bg-amber-100" style="min-height:48px" rel="noopener">⚠️ گزارش مشکل</a>
+        <div id="contactLinks" class="mt-2 flex flex-wrap justify-center gap-2"></div>
+      </div>
+
       <button id="welcomeClose" type="button" class="go-btn mt-5">شروع</button>
+      <p id="appVersion" class="mt-3 text-xs text-slate-500"></p>
     </div>
   </div>
 
@@ -1734,7 +1714,7 @@
       setSel(e, true);
       fillSheet(e);
       refreshRoutes();
-      byId('sheet').classList.add('open'); pushSheetHist();
+      byId('sheet').classList.add('open');
       byId('sheet').querySelector('.sheet-card').scrollTop = 0;
       updateFab();
       requestAnimationFrame(() => centerOnLatLng(e.marker.getLatLng(), true));
@@ -1749,7 +1729,7 @@
       setStopSel(s, true);
       fillStopSheet(s);
       refreshRoutes();
-      byId('sheet').classList.add('open'); pushSheetHist();
+      byId('sheet').classList.add('open');
       byId('sheet').querySelector('.sheet-card').scrollTop = 0;
       updateFab();
       requestAnimationFrame(() => centerOnLatLng([s.lat, s.lng], true));
@@ -1765,56 +1745,19 @@
       setPlaceSel(q, true);
       fillPlaceSheet(q);
       refreshRoutes();
-      byId('sheet').classList.add('open'); pushSheetHist();
+      byId('sheet').classList.add('open');
       byId('sheet').querySelector('.sheet-card').scrollTop = 0;
       updateFab();
       requestAnimationFrame(() => centerOnLatLng([q.lat, q.lng], true));
     }
 
-    let sheetHist = false;
-    function pushSheetHist() {
-      if (sheetHist) return;
-      try { history.pushState({ zs: 1 }, ''); sheetHist = true; } catch (err) {}
-    }
-    function closeSheet(fromPop) {
+    function closeSheet() {
       byId('sheet').classList.remove('open');
-      byId('sheet').style.transform = '';
       clearSelectionHighlight();
       lastFastBusId = null;
       refreshRoutes();
       updateFab();
-      if (sheetHist && fromPop !== true) { sheetHist = false; try { history.back(); } catch (err) {} }
     }
-    window.addEventListener('popstate', () => { if (sheetHist) { sheetHist = false; closeSheet(true); } });
-    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && byId('sheet').classList.contains('open')) closeSheet(); });
-
-    // Swipe down anywhere on the bus / stop / place sheet to dismiss (only when its content is scrolled to the top)
-    (function () {
-      const sh = byId('sheet'), card = sh.querySelector('.sheet-card');
-      let drag = false, y0 = 0, dy = 0, t0 = 0, armed = false;
-      sh.addEventListener('touchstart', (ev) => {
-        if (!sh.classList.contains('open') || ev.touches.length !== 1) return;
-        armed = card.scrollTop <= 0; drag = false; dy = 0;
-        y0 = ev.touches[0].clientY; t0 = Date.now();
-      }, { passive: true });
-      sh.addEventListener('touchmove', (ev) => {
-        if (!armed || ev.touches.length !== 1) return;
-        dy = ev.touches[0].clientY - y0;
-        if (!drag) { if (dy > 8 && card.scrollTop <= 0) drag = true; else return; }
-        if (ev.cancelable) ev.preventDefault();
-        sh.style.transition = 'none';
-        sh.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
-      }, { passive: false });
-      function end() {
-        if (!drag) { armed = false; return; }
-        drag = false; armed = false;
-        sh.style.transition = '';
-        const fast = (Date.now() - t0) < 260;
-        if (dy > 90 || (fast && dy > 30)) closeSheet(); else sh.style.transform = '';
-      }
-      sh.addEventListener('touchend', end, { passive: true });
-      sh.addEventListener('touchcancel', end, { passive: true });
-    })();
 
     // Handle clicks inside station/place sheet (bus jump, stop jump, start/end trip actions)
     byId('sheetBody').addEventListener('click', (ev) => {
@@ -1903,8 +1846,6 @@
           softRefreshTrip();
         }
         updateLiveChip();
-        updateStopVis();
-        busMarkers.forEach(applyBusVis);
         if (selected) {
           updateLive(selected);
           centerOnLatLng(selected.marker.getLatLng(), false);
@@ -3112,7 +3053,36 @@
     }
 
     // ---------- Welcome / About card ----------
-    function showWelcome() { byId('welcome').classList.add('open'); byId('welcomeClose').focus(); }
+    // Contact + version (edit these two lines when the real contact details are known)
+    const APP_VERSION = 'v1.0';
+    const CONTACT = { telegram: '@MrNaveh', email: 'hosseininaveharshia@gmail.com' };   // telegram: username (with or without @) or a full https://t.me/... link
+
+    (function setupAbout() {
+      byId('appVersion').innerHTML = 'نسخه <span dir="ltr">' + esc(APP_VERSION) + '</span>';
+      const tg = String(CONTACT.telegram || '@MrNaveh').trim();
+      const mail = String(CONTACT.email || 'hosseininaveharshia@gmail.com').trim();
+      const tgUrl = tg ? (/^https?:\/\//i.test(tg) ? tg : 'https://t.me/' + tg.replace(/^@/, '')) : '';
+      const mailUrl = mail
+        ? 'mailto:' + mail + '?subject=' + encodeURIComponent('گزارش مشکل زی‌بس') +
+          '&body=' + encodeURIComponent('نسخه برنامه: ' + APP_VERSION + '\nمشکل را اینجا بنویسید:\n')
+        : '';
+      const main = tgUrl || mailUrl;
+      if (!main) return;                       // no contact configured -> keep the contact block hidden
+      const rb = byId('reportBtn');
+      rb.href = main;
+      if (main === tgUrl) rb.target = '_blank';  // mailto opens the mail app directly
+      const chip = (href, label, blank) => '<a href="' + esc(href) + '"' + (blank ? ' target="_blank" rel="noopener"' : '') +
+        ' class="flex items-center rounded-full bg-slate-100 px-4 text-sm font-medium text-slate-700 active:bg-slate-200" style="min-height:44px">' + label + '</a>';
+      byId('contactLinks').innerHTML =
+        (tgUrl ? chip(tgUrl, '✈️ تلگرام', true) : '') + (mailUrl ? chip(mailUrl, '✉️ ایمیل', false) : '');
+      byId('aboutContact').classList.remove('hidden');
+    })();
+
+    function showWelcome() {
+      byId('welcome').classList.add('open');
+      byId('welcome').querySelector('.welcome-card').scrollTop = 0;
+      byId('welcomeClose').focus({ preventScroll: true });
+    }
     function hideWelcome() {
       byId('welcome').classList.remove('open');
       try { localStorage.setItem('zbus_welcome_seen', '1'); } catch (err) {}
@@ -3125,32 +3095,6 @@
       try { seen = localStorage.getItem('zbus_welcome_seen') === '1'; } catch (err) {}
       if (!seen) setTimeout(showWelcome, 400);
     })();
-
-    // ---------- Progressive disclosure: calmer map ----------
-    // Stops show only when zoomed in (zoom >= 15), or when they matter (gates, terminals, selected, on the planned trip).
-    // Buses that are off duty (outside operating hours) are hidden unless selected.
-    function updateStopVis() {
-      const z = map.getZoom();
-      const terminals = new Set(D.lines.map((l) => l.terminalStopId).filter((x) => x != null));
-      const plan = new Set();
-      if (tripPlan) tripPlan.legs.forEach((l) => {
-        if (l.type === 'ride') [l.from, l.to].concat(l.between || []).forEach((x) => { if (x.stopId != null) plan.add(x.stopId); });
-      });
-      D.stops.forEach((s) => {
-        const mk = stopMarkers[s.id], el = mk && mk.getElement();
-        if (!el) return;
-        const show = z >= 15 || isGate(s) || terminals.has(s.id) || plan.has(s.id) || (selectedStop && selectedStop.id === s.id);
-        el.style.display = show ? '' : 'none';
-      });
-    }
-    function applyBusVis(e) {
-      const el = e.marker.getElement();
-      if (!el) return;
-      const gone = !!e.loop && !e.live && !e.offline && e.state === 'off' && selected !== e;
-      el.style.display = gone ? 'none' : '';
-    }
-    map.on('zoomend', updateStopVis);
-    updateStopVis();
 
     startLive();
   </script>
