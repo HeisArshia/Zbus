@@ -578,7 +578,29 @@
       <span class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-800"><span class="live-dot"></span>زنده · دانشگاه آزاد کرمان</span>
       <p class="mt-4 text-right text-base leading-8 text-slate-700">با زی‌بس مسیر اتوبوس را روی نقشه ببین، زمان رسیدن را تخمین بزن و برای رفتن به دانشگاه یا برگشت، بهترین برنامه سفر را پیدا کن.</p>
       <p class="mt-2 text-right text-sm leading-7 text-slate-500">داده‌های زنده از رانندگان دریافت می‌شود؛ وقتی راننده‌ای متصل نباشد، سیستم به‌صورت آزمایشی ادامه می‌دهد تا همیشه تصویر واضحی داشته باشی.</p>
+
+      <div class="mt-4 space-y-2 text-right">
+        <details class="rounded-2xl border border-slate-200 bg-white px-3.5">
+          <summary class="flex items-center gap-2 py-2.5 text-sm font-bold text-slate-700">
+            <span class="flex-1">زمان رسیدن چقدر دقیق است؟</span><span class="chev text-slate-400">‹</span>
+          </summary>
+          <p class="pb-3 text-sm leading-7 text-slate-600">وقتی راننده موقعیت زنده می‌فرستد (نشان «زنده · GPS»)، زمان رسیدن معمولاً حدود ۱ تا ۲ دقیقه خطا دارد. ترافیک، توقف‌ها و ضعیف بودن سیگنال GPS می‌تواند این عدد را کمی تغییر دهد.</p>
+        </details>
+        <details class="rounded-2xl border border-slate-200 bg-white px-3.5">
+          <summary class="flex items-center gap-2 py-2.5 text-sm font-bold text-slate-700">
+            <span class="flex-1">«داده آزمایشی» یعنی چه؟</span><span class="chev text-slate-400">‹</span>
+          </summary>
+          <p class="pb-3 text-sm leading-7 text-slate-600">یعنی در آن لحظه راننده‌ای موقعیت زنده نفرستاده و جای اتوبوس روی نقشه شبیه‌سازی شده است؛ پس زمان‌ها فقط تخمینی‌اند و بهتر است به آن‌ها تکیه نکنی. نشان «طبق برنامه» یعنی اتوبوس بر اساس جدول زمانی خط نمایش داده می‌شود، نه از روی GPS.</p>
+        </details>
+      </div>
+
+      <div id="aboutContact" class="mt-4 hidden">
+        <a id="reportBtn" class="flex items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 text-base font-bold text-amber-800 active:bg-amber-100" style="min-height:48px" rel="noopener">⚠️ گزارش مشکل</a>
+        <div id="contactLinks" class="mt-2 flex flex-wrap justify-center gap-2"></div>
+      </div>
+
       <button id="welcomeClose" type="button" class="go-btn mt-5">شروع</button>
+      <p id="appVersion" class="mt-3 text-xs text-slate-500"></p>
     </div>
   </div>
 
@@ -3031,7 +3053,36 @@
     }
 
     // ---------- Welcome / About card ----------
-    function showWelcome() { byId('welcome').classList.add('open'); byId('welcomeClose').focus(); }
+    // Contact + version (edit these two lines when the real contact details are known)
+    const APP_VERSION = 'v1.0';
+    const CONTACT = { telegram: '@MrNaveh', email: 'hosseininaveharshia@gmail.com' };   // telegram: username (with or without @) or a full https://t.me/... link
+
+    (function setupAbout() {
+      byId('appVersion').innerHTML = 'نسخه <span dir="ltr">' + esc(APP_VERSION) + '</span>';
+      const tg = String(CONTACT.telegram || '@MrNaveh').trim();
+      const mail = String(CONTACT.email || 'hosseininaveharshia@gmail.com').trim();
+      const tgUrl = tg ? (/^https?:\/\//i.test(tg) ? tg : 'https://t.me/' + tg.replace(/^@/, '')) : '';
+      const mailUrl = mail
+        ? 'mailto:' + mail + '?subject=' + encodeURIComponent('گزارش مشکل زی‌بس') +
+          '&body=' + encodeURIComponent('نسخه برنامه: ' + APP_VERSION + '\nمشکل را اینجا بنویسید:\n')
+        : '';
+      const main = tgUrl || mailUrl;
+      if (!main) return;                       // no contact configured -> keep the contact block hidden
+      const rb = byId('reportBtn');
+      rb.href = main;
+      if (main === tgUrl) rb.target = '_blank';  // mailto opens the mail app directly
+      const chip = (href, label, blank) => '<a href="' + esc(href) + '"' + (blank ? ' target="_blank" rel="noopener"' : '') +
+        ' class="flex items-center rounded-full bg-slate-100 px-4 text-sm font-medium text-slate-700 active:bg-slate-200" style="min-height:44px">' + label + '</a>';
+      byId('contactLinks').innerHTML =
+        (tgUrl ? chip(tgUrl, '✈️ تلگرام', true) : '') + (mailUrl ? chip(mailUrl, '✉️ ایمیل', false) : '');
+      byId('aboutContact').classList.remove('hidden');
+    })();
+
+    function showWelcome() {
+      byId('welcome').classList.add('open');
+      byId('welcome').querySelector('.welcome-card').scrollTop = 0;
+      byId('welcomeClose').focus({ preventScroll: true });
+    }
     function hideWelcome() {
       byId('welcome').classList.remove('open');
       try { localStorage.setItem('zbus_welcome_seen', '1'); } catch (err) {}
